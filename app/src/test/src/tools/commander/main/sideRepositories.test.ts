@@ -2,6 +2,7 @@ import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import { type Listed, commander, tab } from './commanderFixtures';
 import { root, at, folder, file } from './entryFixtures';
+import { zipped } from './fakeArchives';
 
 suite('Commander tool', () => {
   test('tells the page the folder a side shows is in a repository once it is listed, and again when it is read again', async () => {
@@ -145,5 +146,33 @@ suite('Commander tool', () => {
         .toSorted(),
       [`left ${root} app`, `right ${at('Users')} `],
     );
+  });
+
+  test('cancels in-flight repository scans when entering an archive so stale disk repositories never overwrite the archive pane', async () => {
+    const repoGate = Promise.withResolvers<void>();
+    const made = commander({
+      [root]: [file('a.zip'), folder('repoA')],
+    });
+    made.archived.set(at('a.zip'), [...zipped]);
+    made.repositoriesHeld.until = repoGate.promise;
+    await made.tool.show(made.page, tab);
+
+    await made.send({
+      type: 'enterArchive',
+      tab: '1',
+      side: 'right',
+      name: 'a.zip',
+    });
+    const beforeRepos = made.page
+      .of('repositories')
+      .filter((m) => m.side === 'right').length;
+
+    repoGate.resolve();
+    await made.settled();
+
+    const afterRepos = made.page
+      .of('repositories')
+      .filter((m) => m.side === 'right');
+    assert.strictEqual(afterRepos.length, beforeRepos);
   });
 });

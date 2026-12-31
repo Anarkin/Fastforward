@@ -434,4 +434,246 @@ suite('Commander thumbnails', () => {
       Object.assign(globalThis, saved);
     }
   });
+
+  test('computes thumbnail columns from the scrollbar-inset list viewport width instead of raw column-body width', async () => {
+    const dom = new JSDOM('<!doctype html><main></main>');
+    Object.defineProperty(dom.window.HTMLElement.prototype, 'clientWidth', {
+      configurable: true,
+      get(this: HTMLElement) {
+        if (this.classList.contains('virtual-rows')) {
+          return 468;
+        }
+        return 484;
+      },
+    });
+    dom.window.matchMedia = () =>
+      Object.assign(new dom.window.EventTarget(), {
+        matches: false,
+        media: '',
+        onchange: null,
+        addListener: noop,
+        removeListener: noop,
+      });
+    const tileHeight = 250;
+    dom.window.HTMLElement.prototype.getBoundingClientRect = function (
+      this: HTMLElement,
+    ) {
+      return this.classList.contains('commander-ruler')
+        ? new dom.window.DOMRect(0, 0, 200, tileHeight)
+        : new dom.window.DOMRect(0, 0, 0, 0);
+    };
+    const globals = {
+      window: dom.window,
+      document: dom.window.document,
+      Element: dom.window.Element,
+      HTMLElement: dom.window.HTMLElement,
+      Node: dom.window.Node,
+      ResizeObserver: class {
+        observe(): void {}
+        unobserve(): void {}
+        disconnect(): void {}
+      },
+      matchMedia: dom.window.matchMedia,
+      requestAnimationFrame: (step: (time: number) => void) =>
+        setTimeout(() => step(performance.now()), 0),
+      cancelAnimationFrame: (frame: ReturnType<typeof setTimeout>) =>
+        clearTimeout(frame),
+      IS_REACT_ACT_ENVIRONMENT: true,
+    };
+    const saved = Object.fromEntries(
+      Object.keys(globals).map((name) => [name, Reflect.get(globalThis, name)]),
+    );
+    Object.assign(globalThis, globals);
+    try {
+      const { createRoot } = await import('react-dom/client');
+      const main = dom.window.document.querySelector('main');
+      assert.ok(main);
+      const root = createRoot(main);
+      const names = Array.from(
+        { length: 300 },
+        (_, index) => `${1000 + index}.png`,
+      );
+      const store = createCommanderStore(noop, {
+        view: {
+          ...emptyView,
+          tab: '1',
+          active: 'left',
+          layouts: { left: 'thumbnails', right: 'details' },
+          panes: { left: imagesPane(names), right: undefined },
+        },
+      });
+      store.getState().keepScroll('1 left /pictures thumbnails', 500);
+      starts.length = 0;
+      await act(async () => {
+        renderIn(
+          root,
+          <CommanderStore value={store}>
+            <Pane
+              side="left"
+              driveTrigger={null}
+              bookmarkTrigger={null}
+              resizer={null}
+            />
+          </CommanderStore>,
+        );
+      });
+      const tileWidth = tileWidthOf(store.getState().view.thumbnailSize);
+      const expectedAcross = tileColumns(468, tileWidth);
+      assert.strictEqual(expectedAcross, 2);
+      assert.strictEqual(
+        starts.filter((start) => start !== false).at(-1),
+        Math.floor(500 / tileHeight) * expectedAcross,
+      );
+      await act(async () => root.unmount());
+    } finally {
+      Object.assign(globalThis, saved);
+    }
+  });
+
+  test('re-attaches ResizeObserver to the new .virtual-rows element after switching between thumbnail tabs', async () => {
+    const dom = new JSDOM('<!doctype html><main></main>');
+    let listWidth = 700;
+    Object.defineProperty(dom.window.HTMLElement.prototype, 'clientWidth', {
+      configurable: true,
+      get(this: HTMLElement) {
+        if (this.classList.contains('virtual-rows')) {
+          return listWidth;
+        }
+        return 700;
+      },
+    });
+    dom.window.matchMedia = () =>
+      Object.assign(new dom.window.EventTarget(), {
+        matches: false,
+        media: '',
+        onchange: null,
+        addListener: noop,
+        removeListener: noop,
+      });
+    const tileHeight = 250;
+    dom.window.HTMLElement.prototype.getBoundingClientRect = function (
+      this: HTMLElement,
+    ) {
+      return this.classList.contains('commander-ruler')
+        ? new dom.window.DOMRect(0, 0, 200, tileHeight)
+        : new dom.window.DOMRect(0, 0, 0, 0);
+    };
+    const observers: {
+      readonly observer: ResizeObserver;
+      readonly callback: ResizeObserverCallback;
+      readonly targets: Set<Element>;
+    }[] = [];
+    const globals = {
+      window: dom.window,
+      document: dom.window.document,
+      Element: dom.window.Element,
+      HTMLElement: dom.window.HTMLElement,
+      Node: dom.window.Node,
+      ResizeObserver: class {
+        private readonly entry: {
+          readonly observer: ResizeObserver;
+          readonly callback: ResizeObserverCallback;
+          readonly targets: Set<Element>;
+        };
+        constructor(callback: ResizeObserverCallback) {
+          this.entry = { observer: this, callback, targets: new Set() };
+          observers.push(this.entry);
+        }
+        observe(target: Element): void {
+          this.entry.targets.add(target);
+        }
+        unobserve(target: Element): void {
+          this.entry.targets.delete(target);
+        }
+        disconnect(): void {
+          this.entry.targets.clear();
+        }
+      },
+      matchMedia: dom.window.matchMedia,
+      requestAnimationFrame: (step: (time: number) => void) =>
+        setTimeout(() => step(performance.now()), 0),
+      cancelAnimationFrame: (frame: ReturnType<typeof setTimeout>) =>
+        clearTimeout(frame),
+      IS_REACT_ACT_ENVIRONMENT: true,
+    };
+    const saved = Object.fromEntries(
+      Object.keys(globals).map((name) => [name, Reflect.get(globalThis, name)]),
+    );
+    Object.assign(globalThis, globals);
+    try {
+      const { createRoot } = await import('react-dom/client');
+      const main = dom.window.document.querySelector('main');
+      assert.ok(main);
+      const root = createRoot(main);
+      const names = Array.from(
+        { length: 300 },
+        (_, index) => `${1000 + index}.png`,
+      );
+      const store = createCommanderStore(noop, {
+        view: {
+          ...emptyView,
+          tab: '1',
+          active: 'left',
+          layouts: { left: 'thumbnails', right: 'details' },
+          panes: { left: imagesPane(names), right: undefined },
+        },
+      });
+      await act(async () => {
+        renderIn(
+          root,
+          <CommanderStore value={store}>
+            <Pane
+              side="left"
+              driveTrigger={null}
+              bookmarkTrigger={null}
+              resizer={null}
+            />
+          </CommanderStore>,
+        );
+      });
+      const firstList = main.querySelector('.virtual-rows');
+      assert.ok(firstList !== null);
+
+      store.getState().keepScroll('2 left /pictures thumbnails', 500);
+      await act(async () => {
+        store.getState().receive({ type: 'show', tab: '2' });
+        store.getState().receive({
+          type: 'listing',
+          tab: '2',
+          side: 'left',
+          folder: '/pictures',
+          hidden: [],
+          entries: imagesPane(names).entries,
+          parent: false,
+          back: false,
+          forward: false,
+          elevated: false,
+          selected: undefined,
+        });
+        store.getState().chooseLayout('left', 'thumbnails');
+      });
+      const secondList = main.querySelector('.virtual-rows');
+      assert.ok(secondList !== null && secondList !== firstList);
+      const observingSecond = observers.filter((entry) =>
+        entry.targets.has(secondList),
+      );
+      assert.ok(observingSecond.length > 0);
+
+      starts.length = 0;
+      listWidth = 468;
+      await act(async () => {
+        for (const entry of observingSecond) {
+          entry.callback([], entry.observer);
+        }
+      });
+      const tileWidth = tileWidthOf(store.getState().view.thumbnailSize);
+      assert.strictEqual(
+        starts.filter((start) => start !== false).at(-1),
+        Math.floor(500 / tileHeight) * tileColumns(468, tileWidth),
+      );
+      await act(async () => root.unmount());
+    } finally {
+      Object.assign(globalThis, saved);
+    }
+  });
 });

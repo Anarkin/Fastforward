@@ -133,6 +133,7 @@ suite('The rows of flat views', () => {
             pane: 'a',
             walk: 1,
             batch,
+            choice: 1,
             options: plainSearch,
             query: '',
             order: Uint32Array.from(order),
@@ -310,5 +311,43 @@ suite('The rows of flat views', () => {
       1,
     );
     assert.deepStrictEqual(flat.panes(), []);
+  });
+
+  test('ignores stale worker answers computed for superseded choices after choose()', () => {
+    const listeners: ((event: { readonly data: FromFlatWorker }) => void)[] =
+      [];
+    const told: ToFlatWorker[] = [];
+    const worker: FlatWorker = {
+      postMessage: (message) => told.push(message),
+      onAnswer: (listener) => listeners.push(listener),
+      onError: () => undefined,
+      terminate: () => undefined,
+    };
+    const flat = new FlatLists(
+      () => worker,
+      () => undefined,
+      { now: () => 0, later: (run) => run() },
+    );
+    flat.ensure('a', 1, false, { ...choices, query: 'cat' });
+    flat.files('a', 1, [
+      { under: '', entries: [file('cat.jpg'), file('dog.jpg')] },
+    ]);
+    flat.ensure('a', 1, false, { ...choices, query: '' });
+
+    const staleOrder = {
+      type: 'order',
+      pane: 'a',
+      walk: 1,
+      batch: 1,
+      choice: 1,
+      query: 'cat',
+      options: plainSearch,
+      order: Uint32Array.from([0, 1]),
+      shown: Uint32Array.from([0]),
+    } as FromFlatWorker;
+    for (const listener of listeners) {
+      listener({ data: staleOrder });
+    }
+    assert.strictEqual(flat.built('a', 1), undefined);
   });
 });

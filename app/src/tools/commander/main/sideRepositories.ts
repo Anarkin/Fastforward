@@ -41,11 +41,18 @@ export class SideRepositories {
         folder,
         [...folders.keys()].filter((name) => !unchanged(name)),
         this.access.isRepository,
-        () => pane.repositoriesAsked === asked,
+        () =>
+          pane.repositoriesAsked === asked &&
+          pane.folder === folder &&
+          pane.archive === undefined,
       ),
       this.inRepository(folder),
     ]);
-    if (pane.repositoriesAsked !== asked) {
+    if (
+      pane.repositoriesAsked !== asked ||
+      pane.folder !== folder ||
+      pane.archive !== undefined
+    ) {
       return;
     }
     pane.looked = { folder, folders };

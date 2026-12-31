@@ -248,4 +248,54 @@ suite('Commander tool serving images', () => {
       [thumbnailKey(path.join(opened, 'dot.png'), 200, 2000, 144, 1.5)],
     );
   });
+
+  test('skips background thumbnail prefetch for unlocked encrypted archive entries while still serving visible requests', async () => {
+    const zip = path.join(opened, 'secret.zip');
+    const made = commander({
+      [root]: [],
+      [opened]: [file('secret.zip')],
+    });
+    const work = path.join(opened, 'work');
+    fs.mkdirSync(work, { recursive: true });
+    made.copies.folder = work;
+    made.archived.set(zip, [
+      {
+        path: 'pic.png',
+        folder: false,
+        size: 10,
+        modified: 0,
+        hiddenAttribute: false,
+        link: false,
+        encrypted: true,
+      },
+    ]);
+    made.secrets.set(zip, 'pw');
+    made.archives.usePassword(zip, 'pw');
+    await made.tool.show(made.page, { ...tab, root: opened });
+    await made.send({
+      type: 'enterArchive',
+      tab: '1',
+      side: 'right',
+      name: 'secret.zip',
+    });
+
+    const url = boxedThumbnailUrl(
+      thumbnailUrl(
+        { tab: '1', side: 'right', folder: zip, name: 'pic.png' },
+        '10:0',
+      ),
+      144,
+      1.5,
+    );
+    const fillResp = await made.tool.thumbnail(
+      new URL(`app://app${filledThumbnailUrl(url)}`),
+    );
+    await fillResp.body?.cancel();
+    assert.strictEqual(fillResp.status, 204);
+    assert.strictEqual(made.extracted.length, 0);
+
+    const visibleResp = await made.tool.thumbnail(new URL(`app://app${url}`));
+    await visibleResp.body?.cancel();
+    assert.strictEqual(made.extracted.length, 1);
+  });
 });

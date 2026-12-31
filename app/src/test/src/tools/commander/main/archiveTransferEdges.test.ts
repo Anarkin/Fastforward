@@ -312,4 +312,96 @@ suite('Commander archive transfer edges', () => {
       ]);
     },
   );
+
+  test('snapshots pane folders before password prompts in transferIn and transferOut so mid-prompt navigation does not corrupt transfer targets', async () => {
+    const made = commander({
+      [root]: [file('locked.zip'), file('a.txt'), folder('other')],
+      [at('other')]: [],
+    });
+    made.archived.set(at('locked.zip'), [
+      { ...archiveItem('secret.txt'), encrypted: true },
+    ]);
+    made.secrets.set(at('locked.zip'), 'pw');
+    made.copies.folder = copiesFolder;
+    await made.tool.show(made.page, tab);
+    await made.send({
+      type: 'enterArchive',
+      tab: '1',
+      side: 'right',
+      name: 'locked.zip',
+    });
+
+    const transferringIn = made.send({
+      type: 'transfer',
+      tab: '1',
+      side: 'left',
+      folder: root,
+      names: ['a.txt'],
+      target: at('locked.zip'),
+      move: false,
+    });
+    await waitFor(
+      () => made.page.of('askPassword').length === 1,
+      'password prompt for transferIn',
+    );
+    const ask = made.page.of('askPassword')[0]?.ask ?? 0;
+    await made.send({ type: 'open', tab: '1', side: 'right', name: '..' });
+    await made.send({ type: 'open', tab: '1', side: 'right', name: 'other' });
+    await made.send({ type: 'password', ask, password: 'pw' });
+    await transferringIn;
+
+    assert.strictEqual(
+      made.page.of('transfer').find((m) => m.view !== undefined)?.view?.target,
+      at('locked.zip'),
+    );
+
+    const madeOut = commander({
+      [root]: [file('locked.zip'), folder('dest'), folder('other')],
+      [at('dest')]: [],
+      [at('other')]: [],
+    });
+    madeOut.archived.set(at('locked.zip'), [
+      { ...archiveItem('secret.txt'), encrypted: true },
+    ]);
+    madeOut.secrets.set(at('locked.zip'), 'pw');
+    madeOut.copies.folder = copiesFolder;
+    await madeOut.tool.show(madeOut.page, tab);
+    await madeOut.send({
+      type: 'enterArchive',
+      tab: '1',
+      side: 'left',
+      name: 'locked.zip',
+    });
+    await madeOut.send({ type: 'open', tab: '1', side: 'right', name: 'dest' });
+
+    const transferringOut = madeOut.send({
+      type: 'transfer',
+      tab: '1',
+      side: 'left',
+      folder: at('locked.zip'),
+      names: ['secret.txt'],
+      target: at('dest'),
+      move: false,
+    });
+    await waitFor(
+      () => madeOut.page.of('askPassword').length === 1,
+      'password prompt for transferOut',
+    );
+    const outAsk = madeOut.page.of('askPassword')[0]?.ask ?? 0;
+    await madeOut.send({ type: 'open', tab: '1', side: 'right', name: '..' });
+    await madeOut.send({
+      type: 'open',
+      tab: '1',
+      side: 'right',
+      name: 'other',
+    });
+    await madeOut.send({ type: 'password', ask: outAsk, password: 'pw' });
+    await transferringOut;
+
+    assert.strictEqual(
+      madeOut.page.of('transfer').find((m) => m.view !== undefined)?.view
+        ?.target,
+      at('dest'),
+    );
+  });
 });

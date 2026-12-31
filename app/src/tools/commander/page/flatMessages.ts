@@ -22,6 +22,7 @@ export type ToFlatWorker =
       readonly type: 'start';
       readonly pane: string;
       readonly walk: number;
+      readonly choice: number;
       readonly choices: FlatChoices;
     }
   | {
@@ -36,6 +37,7 @@ export type ToFlatWorker =
       readonly type: 'choose';
       readonly pane: string;
       readonly walk: number;
+      readonly choice: number;
       readonly choices: FlatChoices;
     }
   | { readonly type: 'drop'; readonly pane: string };
@@ -45,6 +47,7 @@ export interface FromFlatWorker {
   readonly pane: string;
   readonly walk: number;
   readonly batch: number;
+  readonly choice: number;
   readonly query: string;
   readonly options: SearchOptions;
   readonly order: Uint32Array;

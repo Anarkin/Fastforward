@@ -45,6 +45,20 @@ function validDroppedPath(
   return name !== '' && nameProblem(name, platform) === undefined;
 }
 
+function relativeUnder(
+  root: string,
+  target: string,
+  platform: NodeJS.Platform,
+): string | undefined {
+  const rootKey = folderKey(root, platform);
+  const targetKey = folderKey(target, platform);
+  const prefix = rootKey.endsWith(path.sep) ? rootKey : `${rootKey}${path.sep}`;
+  if (!targetKey.startsWith(prefix) || targetKey.length <= prefix.length) {
+    return undefined;
+  }
+  return path.relative(root, target);
+}
+
 export class TransferCommands {
   constructor(
     private readonly access: TransferCommandsAccess,
@@ -342,20 +356,37 @@ export class TransferCommands {
         this.host.refreshSearch?.(page, tab, side, pane);
       }
     }
-    const changes = (each: string) =>
-      (plan.move && key(each) === key(folder)) ||
-      key(each) === key(plan.target);
     for (const side of bothSides) {
       const pane = panes[side];
       const { flat, search } = pane;
-      if (!changes(pane.folder)) {
-        continue;
-      }
+      const targetHere = key(pane.folder) === key(plan.target);
+      const targetUnder = relativeUnder(
+        pane.folder,
+        plan.target,
+        this.access.platform,
+      );
+      const movedRelative = plan.move
+        ? plan.sources.flatMap((source) => {
+            const rel = relativeUnder(
+              pane.folder,
+              source,
+              this.access.platform,
+            );
+            return rel === undefined ? [] : [rel];
+          })
+        : [];
+      const movedHere =
+        plan.move &&
+        (key(pane.folder) === key(folder) ||
+          plan.sources.some(
+            (source) => key(path.dirname(source)) === key(pane.folder),
+          ));
       if (flat === undefined && search === undefined) {
+        if (!movedHere && !targetHere) {
+          continue;
+        }
         const copied =
-          plan.as !== undefined && key(pane.folder) === key(plan.target)
-            ? plan.as
-            : undefined;
+          plan.as !== undefined && targetHere ? plan.as : undefined;
         void this.host
           .shell()
           .track(
@@ -374,29 +405,56 @@ export class TransferCommands {
       if (search !== undefined) {
         if (pane.archive !== undefined) {
           if (
-            archive === undefined ||
-            key(pane.archive) !== key(archive.file)
+            (movedHere || targetHere) &&
+            (archive === undefined || key(pane.archive) !== key(archive.file))
           ) {
             this.host.refreshSearch?.(page, tab, side, pane);
           }
-        } else if (plan.move && key(pane.folder) === key(folder)) {
-          void this.host
-            .shell()
-            .track(
-              this.removeGoneSearched(tab, side, pane, search, folder, names),
-            );
+        } else if (plan.move) {
+          const toCheck =
+            movedRelative.length > 0
+              ? movedRelative
+              : key(pane.folder) === key(folder)
+                ? names
+                : [];
+          if (toCheck.length > 0) {
+            void this.host
+              .shell()
+              .track(
+                this.removeGoneSearched(
+                  tab,
+                  side,
+                  pane,
+                  search,
+                  pane.folder,
+                  toCheck,
+                ),
+              );
+          }
         }
         continue;
       }
       if (flat !== undefined) {
-        if (plan.move && key(pane.folder) === key(folder)) {
-          for (const name of names) {
+        if (plan.move) {
+          const changed =
+            movedRelative.length > 0
+              ? movedRelative
+              : key(pane.folder) === key(folder)
+                ? names
+                : [];
+          for (const name of changed) {
             flat.tree.changed(name);
           }
         }
-        if (key(pane.folder) === key(plan.target)) {
+        if (targetHere) {
           for (const source of plan.sources) {
             flat.tree.changed(plan.as ?? path.basename(source));
+          }
+        } else if (targetUnder !== undefined) {
+          for (const source of plan.sources) {
+            flat.tree.changed(
+              path.join(targetUnder, plan.as ?? path.basename(source)),
+            );
           }
         }
       }

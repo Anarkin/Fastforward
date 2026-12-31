@@ -50,6 +50,7 @@ interface Kept {
   readonly freeing: { readonly batch: number; readonly slots: number[] }[];
   readonly free: number[];
   sent: number;
+  choice: number;
   choices: FlatChoices;
   built: FlatBuilt | undefined;
   waiting: FromFlatWorker | undefined;
@@ -98,7 +99,15 @@ export class FlatLists {
     if (kept?.walk === walk) {
       if (!sameChoices(kept.choices, choices)) {
         kept.choices = choices;
-        this.tell({ type: 'choose', pane, walk, choices });
+        kept.choice += 1;
+        kept.waiting = undefined;
+        this.tell({
+          type: 'choose',
+          pane,
+          walk,
+          choice: kept.choice,
+          choices,
+        });
       }
       return;
     }
@@ -110,6 +119,7 @@ export class FlatLists {
       freeing: [],
       free: [],
       sent: 0,
+      choice: 1,
       choices,
       built: undefined,
       waiting: undefined,
@@ -117,7 +127,7 @@ export class FlatLists {
       builtAt: -Infinity,
       took: 0,
     });
-    this.tell({ type: 'start', pane, walk, choices });
+    this.tell({ type: 'start', pane, walk, choice: 1, choices });
   }
 
   files(pane: string, walk: number, folders: readonly FlatFolder[]): void {
@@ -214,8 +224,9 @@ export class FlatLists {
         return row === undefined ? [] : [row.entry];
       }),
     }));
-    const { walk, choices } = kept;
-    this.tell({ type: 'start', pane, walk, choices });
+    kept.choice += 1;
+    const { walk, choice, choices } = kept;
+    this.tell({ type: 'start', pane, walk, choice, choices });
     this.tell({
       type: 'files',
       pane,
@@ -228,7 +239,7 @@ export class FlatLists {
 
   private answered(answer: FromFlatWorker): void {
     const kept = this.kept.get(answer.pane);
-    if (kept?.walk !== answer.walk) {
+    if (kept?.walk !== answer.walk || kept.choice !== answer.choice) {
       return;
     }
     kept.waiting = answer;

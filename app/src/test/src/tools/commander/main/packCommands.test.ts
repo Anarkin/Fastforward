@@ -367,4 +367,45 @@ suite('Commander tool', () => {
     assert.strictEqual(page.of('cancelPassword').length, 1);
     assert.strictEqual(notices.length, 2);
   });
+
+  test('aborts pack when the pane navigates during async validation awaits instead of packing from the navigated folder', async () => {
+    const other = path.join(root, 'other');
+    const { tool, page, send, packed } = commander({
+      [root]: [file('a.txt'), folder('other')],
+      [other]: [file('a.txt')],
+    });
+    await tool.show(page, tab);
+    const gate = Promise.withResolvers<void>();
+    const started = Promise.withResolvers<void>();
+    const realRealpath = fs.promises.realpath.bind(fs.promises);
+    const spy = vi
+      .spyOn(fs.promises, 'realpath')
+      .mockImplementation(async (p) => {
+        if (String(p) === at('a.txt')) {
+          started.resolve();
+          await gate.promise;
+        }
+        return realRealpath(p);
+      });
+    try {
+      const packing = send({
+        type: 'pack',
+        tab: '1',
+        side: 'right',
+        folder: root,
+        names: ['a.txt'],
+        archive: path.join(root, 'out.zip'),
+        format: 'zip',
+        level: 'normal',
+        replace: true,
+      });
+      await started.promise;
+      await send({ type: 'open', tab: '1', side: 'right', name: 'other' });
+      gate.resolve();
+      await packing;
+      assert.deepStrictEqual(packed, []);
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });

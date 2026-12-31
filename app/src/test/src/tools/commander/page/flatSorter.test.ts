@@ -32,6 +32,7 @@ const start: ToFlatWorker = {
   type: 'start',
   pane: 'tab left',
   walk: 1,
+  choice: 1,
   choices,
 };
 
@@ -81,6 +82,7 @@ suite('The sorter of flat views', () => {
           type: 'order',
           pane: 'tab left',
           walk: 1,
+          choice: 1,
           batch: 2,
           query: '',
           options: plainSearch,
@@ -113,6 +115,7 @@ suite('The sorter of flat views', () => {
       type: 'choose',
       pane: 'tab left',
       walk: 2,
+      choice: 2,
       choices: { ...choices, query: 'x' },
     });
     run();

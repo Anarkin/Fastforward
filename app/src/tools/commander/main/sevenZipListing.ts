@@ -133,65 +133,163 @@ function validTail(lines: readonly string[], from: number): boolean {
   return true;
 }
 
+const validatorKeyOf = (
+  start: number,
+  inItem: boolean,
+  hasKey: boolean,
+): number => start * 4 + (inItem ? 2 : 0) + (hasKey ? 1 : 0);
+
 function createItemsValidator(lines: readonly string[]): {
   readonly valid: (start: number, inItem: boolean, hasKey: boolean) => boolean;
   readonly closeOf: Map<number, number>;
 } {
   const memo = new Map<number, boolean>();
   const closeOf = new Map<number, number>();
+  const keyOf = validatorKeyOf;
+
+  interface Frame {
+    readonly start: number;
+    readonly startInItem: boolean;
+    readonly startHasKey: boolean;
+    readonly startKey: number;
+    multilineAt: number;
+    hasKey: boolean;
+    nextClose: number;
+    triedClose: number;
+  }
+
   const valid = (
     start: number,
     startInItem: boolean,
     startHasKey: boolean,
   ): boolean => {
-    const startKey = start * 4 + (startInItem ? 2 : 0) + (startHasKey ? 1 : 0);
-    const cached = memo.get(startKey);
-    if (cached !== undefined) {
-      return cached;
+    const rootKey = keyOf(start, startInItem, startHasKey);
+    const rootCached = memo.get(rootKey);
+    if (rootCached !== undefined) {
+      return rootCached;
     }
-    let i = start;
-    let inItem = startInItem;
-    let hasKey = startHasKey;
-    const finish = (ok: boolean): boolean => {
-      memo.set(startKey, ok);
-      return ok;
-    };
-    while (i < lines.length) {
-      const line = lines[i] ?? '';
-      if (line === '') {
-        if (inItem && !hasKey) {
-          return finish(false);
+    const stack: Frame[] = [
+      {
+        start,
+        startInItem,
+        startHasKey,
+        startKey: rootKey,
+        multilineAt: -1,
+        hasKey: startHasKey,
+        nextClose: 0,
+        triedClose: -1,
+      },
+    ];
+    let childResult: boolean | undefined;
+    while (stack.length > 0) {
+      const frame = stack[stack.length - 1];
+      if (frame === undefined) {
+        break;
+      }
+      if (frame.multilineAt >= 0) {
+        if (childResult === true) {
+          closeOf.set(frame.multilineAt, frame.triedClose);
+          memo.set(frame.startKey, true);
+          stack.pop();
+          childResult = true;
+          continue;
         }
-        inItem = false;
-        hasKey = false;
-        i += 1;
-        continue;
-      }
-      if (
-        !inItem &&
-        (trailingSummary.test(line) || trailingSection.test(line))
-      ) {
-        return finish(validTail(lines, i));
-      }
-      if (!isFieldLine(line)) {
-        return finish(false);
-      }
-      inItem = true;
-      if (line.startsWith('Path = ') || line.startsWith('Size = ')) {
-        hasKey = true;
-      }
-      if (isMultilineOpen(lines, i)) {
-        for (let close = i + 2; close < lines.length; close++) {
-          if (lines[close] === '}' && valid(close + 1, true, hasKey)) {
-            closeOf.set(i, close);
-            return finish(true);
+        childResult = undefined;
+        let pushed = false;
+        let resolved = false;
+        for (let close = frame.nextClose; close < lines.length; close++) {
+          if (lines[close] !== '}') {
+            continue;
+          }
+          frame.triedClose = close;
+          frame.nextClose = close + 1;
+          const nextStart = close + 1;
+          const nextKey = keyOf(nextStart, true, frame.hasKey);
+          const cached = memo.get(nextKey);
+          if (cached === true) {
+            closeOf.set(frame.multilineAt, close);
+            memo.set(frame.startKey, true);
+            stack.pop();
+            childResult = true;
+            resolved = true;
+            break;
+          }
+          if (cached === undefined) {
+            stack.push({
+              start: nextStart,
+              startInItem: true,
+              startHasKey: frame.hasKey,
+              startKey: nextKey,
+              multilineAt: -1,
+              hasKey: frame.hasKey,
+              nextClose: 0,
+              triedClose: -1,
+            });
+            pushed = true;
+            break;
           }
         }
-        return finish(false);
+        if (!pushed && !resolved) {
+          memo.set(frame.startKey, false);
+          stack.pop();
+          childResult = false;
+        }
+        continue;
       }
-      i += 1;
+      const cached = memo.get(frame.startKey);
+      if (cached !== undefined) {
+        stack.pop();
+        childResult = cached;
+        continue;
+      }
+      let i = frame.start;
+      let inItem = frame.startInItem;
+      let hasKey = frame.startHasKey;
+      let outcome: boolean | undefined;
+      while (i < lines.length) {
+        const line = lines[i] ?? '';
+        if (line === '') {
+          if (inItem && !hasKey) {
+            outcome = false;
+            break;
+          }
+          inItem = false;
+          hasKey = false;
+          i += 1;
+          continue;
+        }
+        if (
+          !inItem &&
+          (trailingSummary.test(line) || trailingSection.test(line))
+        ) {
+          outcome = validTail(lines, i);
+          break;
+        }
+        if (!isFieldLine(line)) {
+          outcome = false;
+          break;
+        }
+        inItem = true;
+        if (line.startsWith('Path = ') || line.startsWith('Size = ')) {
+          hasKey = true;
+        }
+        if (isMultilineOpen(lines, i)) {
+          frame.multilineAt = i;
+          frame.hasKey = hasKey;
+          frame.nextClose = i + 2;
+          break;
+        }
+        i += 1;
+      }
+      if (frame.multilineAt >= 0) {
+        continue;
+      }
+      const finalResult = outcome ?? (!inItem || hasKey);
+      memo.set(frame.startKey, finalResult);
+      stack.pop();
+      childResult = finalResult;
     }
-    return finish(!inItem || hasKey);
+    return childResult ?? false;
   };
   return { valid, closeOf };
 }
@@ -292,13 +390,13 @@ export async function listed(
     return { kind: 'refused', ...refusalOf(run, file) };
   }
   const items: ArchiveItem[] = [];
-  let block: string[] = [];
+  let fields = new Map<string, string>();
   const flush = () => {
-    const item = itemOf(fieldsOf(block), file);
+    const item = itemOf(fields, file);
     if (item !== undefined) {
       items.push(item);
     }
-    block = [];
+    fields = new Map();
   };
   for (let i = start + 1; i < lines.length; i++) {
     const line = lines[i] ?? '';
@@ -313,14 +411,19 @@ export async function listed(
         close = closeOf.get(i);
       }
       if (close !== undefined) {
-        if (line.startsWith('Symbolic Link = ') && close > i + 2) {
-          block.push('Symbolic Link = +');
+        if (line.startsWith('Path = ')) {
+          fields.set('Path', lines.slice(i + 2, close).join('\n'));
+        } else if (line.startsWith('Symbolic Link = ') && close > i + 2) {
+          fields.set('Symbolic Link', '+');
         }
         i = close;
         continue;
       }
     }
-    block.push(line);
+    const at = line.indexOf(' = ');
+    if (at > 0) {
+      fields.set(line.slice(0, at), line.slice(at + 3));
+    }
   }
   flush();
   const zipAes256 =

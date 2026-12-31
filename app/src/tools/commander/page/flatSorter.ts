@@ -4,7 +4,12 @@ import { FlatOrder } from './flatOrder';
 export class FlatSorter {
   private readonly panes = new Map<
     string,
-    { readonly walk: number; readonly order: FlatOrder; batch: number }
+    {
+      readonly walk: number;
+      readonly order: FlatOrder;
+      batch: number;
+      choice: number;
+    }
   >();
   private readonly due = new Set<string>();
   private scheduled = false;
@@ -28,6 +33,7 @@ export class FlatSorter {
         walk: message.walk,
         order: new FlatOrder(message.choices),
         batch: 0,
+        choice: message.choice,
       });
     } else {
       const kept = this.panes.get(message.pane);
@@ -39,6 +45,7 @@ export class FlatSorter {
         kept.batch = message.batch;
       } else {
         kept.order.choose(message.choices);
+        kept.choice = message.choice;
       }
     }
     this.due.add(message.pane);
@@ -64,6 +71,7 @@ export class FlatSorter {
           pane,
           walk: kept.walk,
           batch: kept.batch,
+          choice: kept.choice,
           query,
           options,
           order,

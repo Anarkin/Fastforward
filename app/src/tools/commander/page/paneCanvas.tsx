@@ -95,7 +95,15 @@ export function PaneCanvas({
     }
     const onScroll = () => sight.redraw();
     element.addEventListener('scroll', onScroll);
-    return () => element.removeEventListener('scroll', onScroll);
+    const resized =
+      typeof ResizeObserver === 'undefined'
+        ? undefined
+        : new ResizeObserver(() => sight.redraw());
+    resized?.observe(element);
+    return () => {
+      element.removeEventListener('scroll', onScroll);
+      resized?.disconnect();
+    };
   }, [list, sight]);
 
   useLayoutEffect(() => {

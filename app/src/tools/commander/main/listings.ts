@@ -332,11 +332,17 @@ export class Listings {
         pane.at = history.length - 1;
       }
       if (pane.folder !== folder) {
+        pane.repositoriesAsked++;
         pane.repositories = new Set();
+        pane.looked = undefined;
         this.parts.flat.endFlat(pane);
         this.parts.search.endSearch(pane);
         this.parts.sizes.endSizing(pane);
         this.parts.duplicates.endDuplicates(pane);
+      } else if (listing.archive !== undefined) {
+        pane.repositoriesAsked++;
+        pane.repositories = new Set();
+        pane.looked = undefined;
       } else if (how === 'visit' || typeof how === 'object') {
         if (pane.flat !== undefined) {
           this.parts.flat.endFlat(pane);

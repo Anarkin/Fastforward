@@ -80,24 +80,53 @@ export function useTiles(
   const actions = useCommanderActions();
   const tileWidth = tileWidthOf(thumbnailSize);
   const [fitting, setFitting] = useState<number>();
+  const fitted = fitting !== undefined;
+  const tiled = layout === 'thumbnails';
   useLayoutEffect(() => {
     const element = body.current;
-    if (!element) {
+    if (!element || !tiled) {
       return undefined;
     }
-    const measure = () =>
-      setFitting(
-        element.clientWidth > 0
-          ? tileColumns(element.clientWidth, tileWidth)
-          : undefined,
-      );
+    const listElement =
+      fitted && tab !== undefined
+        ? element.querySelector<HTMLElement>('.virtual-rows')
+        : null;
+    const measure = () => {
+      const target = element.querySelector<HTMLElement>('.virtual-rows');
+      const rawWidth =
+        target !== null && target.clientWidth > 0
+          ? target.clientWidth
+          : (() => {
+              if (element.clientWidth <= 0) {
+                return 0;
+              }
+              const style =
+                element.ownerDocument.defaultView?.getComputedStyle(element);
+              const scrollbar =
+                Number.parseFloat(
+                  style?.getPropertyValue('--scrollbar-across') ?? '',
+                ) ||
+                Number.parseFloat(
+                  style?.getPropertyValue('--scrollbar-size') ?? '',
+                ) ||
+                0;
+              const lineRight =
+                Number.parseFloat(
+                  style?.getPropertyValue('--line-right') ?? '',
+                ) || 0;
+              return Math.max(0, element.clientWidth - scrollbar - lineRight);
+            })();
+      setFitting(rawWidth > 0 ? tileColumns(rawWidth, tileWidth) : undefined);
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
+    if (listElement !== null) {
+      observer.observe(listElement);
+    }
     return () => observer.disconnect();
-  }, [body, tileWidth]);
+  }, [body, tileWidth, tiled, fitted, tab]);
   const across = fitting ?? 1;
-  const tiled = layout === 'thumbnails';
   const ruler = () =>
     body.current?.parentElement?.querySelector(
       '.commander-tile.commander-ruler',
@@ -112,9 +141,11 @@ export function useTiles(
     : 'details';
   const [fill, setFill] = useState<{
     readonly key: string;
+    readonly across: number;
     readonly from: number;
   }>();
-  const fillFrom = fill?.key === scrollKey ? fill.from : undefined;
+  const fillFrom =
+    fill?.key === scrollKey && fill.across === across ? fill.from : undefined;
   const fillTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(fillTimer.current), []);
   const fillAt = (offset: number) => {
@@ -122,6 +153,7 @@ export function useTiles(
     if (offset === 0 || height > 0) {
       setFill({
         key: scrollKey,
+        across,
         from: height > 0 ? Math.floor(offset / height + 0.01) * across : 0,
       });
     }

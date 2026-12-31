@@ -163,10 +163,11 @@ export class PackCommands {
       });
       return;
     }
+    const sourceFolder = shown.pane.folder;
     const selected = withoutDescendants(shown.pane, names, platform);
     const first = volumeBytes === undefined ? archive : firstVolumeOf(archive);
     const into = await itemHoldingArchive(
-      shown.pane.folder,
+      sourceFolder,
       selected,
       volumeBytes === undefined ? [archive] : [archive, first],
       platform,
@@ -175,9 +176,7 @@ export class PackCommands {
     if (into !== undefined) {
       this.host.shell().notice(page, {
         level: 'error',
-        message: strings.commander.intoItself(
-          path.join(shown.pane.folder, into),
-        ),
+        message: strings.commander.intoItself(path.join(sourceFolder, into)),
       });
       return;
     }
@@ -191,8 +190,16 @@ export class PackCommands {
       });
       return;
     }
+    const current = this.sides.diskPane(page, tab, side, sourceFolder);
+    if (
+      current === undefined ||
+      current.pane !== shown.pane ||
+      current.pane.elevated === true
+    ) {
+      return;
+    }
     const plan: PackPlan = {
-      folder: shown.pane.folder,
+      folder: sourceFolder,
       items: selected,
       archive,
       format,
@@ -211,7 +218,7 @@ export class PackCommands {
           target: path.dirname(archive),
           move: false,
         },
-        folder: shown.pane.folder,
+        folder: sourceFolder,
         names: selected,
         archive: { job: 'pack', file: archive },
       },

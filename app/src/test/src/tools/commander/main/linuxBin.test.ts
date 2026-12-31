@@ -10,7 +10,10 @@ import {
 } from '../../../../../tools/commander/main/linuxBin';
 import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
 
+const posixPath = (p: string) => p.split(path.sep).join('/');
+
 suite('Linux FreeDesktop Trash', () => {
+  const ownUid = process.getuid?.() ?? 1000;
   let root = '';
 
   beforeEach(() => {
@@ -104,10 +107,16 @@ suite('Linux FreeDesktop Trash', () => {
     );
 
     const mountDrive = path.join(root, 'mnt', 'data');
-    const mountFiles = path.join(mountDrive, '.Trash-1000', 'files');
-    const mountInfo = path.join(mountDrive, '.Trash-1000', 'info');
+    const mountTrash = path.join(mountDrive, `.Trash-${ownUid}`);
+    const mountFiles = path.join(mountTrash, 'files');
+    const mountInfo = path.join(mountTrash, 'info');
     fs.mkdirSync(mountFiles, { recursive: true });
     fs.mkdirSync(mountInfo, { recursive: true });
+    if (process.platform !== 'win32') {
+      fs.chmodSync(mountTrash, 0o700);
+      fs.chmodSync(mountFiles, 0o700);
+      fs.chmodSync(mountInfo, 0o700);
+    }
     fs.writeFileSync(path.join(mountFiles, 'video.mp4'), Buffer.alloc(200));
     fs.writeFileSync(
       path.join(mountInfo, 'video.mp4.trashinfo'),
@@ -119,7 +128,7 @@ suite('Linux FreeDesktop Trash', () => {
     const bin = linuxBin({
       home,
       xdgDataHome: dataHome,
-      uid: 1000,
+      uid: ownUid,
       readMounts: () =>
         Promise.resolve(
           `/dev/sda1 ${homeMount} ext4 rw 0 0\n/dev/sdb1 ${dataMount} ext4 rw 0 0\n`,
@@ -154,11 +163,17 @@ suite('Linux FreeDesktop Trash', () => {
     const home = path.join(root, 'home');
     const mountReal = path.join(root, 'mnt', 'real');
     const mountAlias = path.join(root, 'mnt', 'alias');
-    const realTrashFiles = path.join(mountReal, '.Trash-1000', 'files');
-    const realTrashInfo = path.join(mountReal, '.Trash-1000', 'info');
+    const realTrash = path.join(mountReal, `.Trash-${ownUid}`);
+    const realTrashFiles = path.join(realTrash, 'files');
+    const realTrashInfo = path.join(realTrash, 'info');
     fs.mkdirSync(home, { recursive: true });
     fs.mkdirSync(realTrashFiles, { recursive: true });
     fs.mkdirSync(realTrashInfo, { recursive: true });
+    if (process.platform !== 'win32') {
+      fs.chmodSync(realTrash, 0o700);
+      fs.chmodSync(realTrashFiles, 0o700);
+      fs.chmodSync(realTrashInfo, 0o700);
+    }
     fs.writeFileSync(path.join(realTrashFiles, 'only.bin'), Buffer.alloc(128));
     try {
       fs.symlinkSync(
@@ -174,7 +189,7 @@ suite('Linux FreeDesktop Trash', () => {
     const aliasMount = mountAlias.split(path.sep).join('/');
     const bin = linuxBin({
       home,
-      uid: 1000,
+      uid: ownUid,
       readMounts: () =>
         Promise.resolve(
           `/dev/sdb1 ${realMount} ext4 rw 0 0\n/dev/sdb1 ${aliasMount} ext4 rw 0 0\n`,
@@ -243,15 +258,18 @@ suite('Linux FreeDesktop Trash', () => {
     if (process.platform !== 'win32') {
       const stickyMount = path.join(root, 'mnt', 'sticky');
       const stickyDotTrash = path.join(stickyMount, '.Trash');
-      const stickyFiles = path.join(stickyDotTrash, '1000', 'files');
+      const stickyUserTrash = path.join(stickyDotTrash, String(ownUid));
+      const stickyFiles = path.join(stickyUserTrash, 'files');
       fs.mkdirSync(stickyFiles, { recursive: true });
+      fs.chmodSync(stickyUserTrash, 0o700);
+      fs.chmodSync(stickyFiles, 0o700);
       fs.writeFileSync(path.join(stickyFiles, 'a.txt'), 'abc');
 
       fs.chmodSync(stickyDotTrash, 0o755);
       const stickyMountPosix = stickyMount.split(path.sep).join('/');
       const stickyBin = linuxBin({
         home: path.join(root, 'empty-home'),
-        uid: 1000,
+        uid: ownUid,
         readMounts: () =>
           Promise.resolve(`/dev/sdd1 ${stickyMountPosix} ext4 rw 0 0\n`),
       });
@@ -300,7 +318,7 @@ suite('Linux FreeDesktop Trash', () => {
 
     const bin = linuxBin({
       home,
-      uid: 1000,
+      uid: ownUid,
       readMounts: () => Promise.resolve(''),
     });
     const result = await bin.empty();
@@ -338,7 +356,7 @@ suite('Linux FreeDesktop Trash', () => {
 
     const bin = linuxBin({
       home,
-      uid: 1000,
+      uid: ownUid,
       readMounts: () => Promise.resolve(''),
     });
     const summary = await bin.query();
@@ -362,5 +380,101 @@ suite('Linux FreeDesktop Trash', () => {
       bytes: 0,
       volumes: [],
     });
+  });
+
+  test('skips tmpfs mounts and rejects trash directories not owned by uid or writable by other users', async () => {
+    const mounts = parseProcMounts(
+      [
+        'tmpfs /tmp tmpfs rw,nosuid,nodev 0 0',
+        'tmpfs /dev/shm tmpfs rw 0 0',
+        '/dev/sda1 / ext4 rw 0 0',
+      ].join('\n'),
+    );
+    assert.deepStrictEqual(mounts, ['/']);
+
+    const home = path.join(root, 'home');
+    const badOwnerMount = path.join(root, 'mnt', 'bad-owner');
+    const badModeMount = path.join(root, 'mnt', 'bad-mode');
+    const goodMount = path.join(root, 'mnt', 'good');
+    fs.mkdirSync(home, { recursive: true });
+    for (const mount of [badOwnerMount, badModeMount, goodMount]) {
+      const filesDir = path.join(mount, '.Trash-1000', 'files');
+      const infoDir = path.join(mount, '.Trash-1000', 'info');
+      fs.mkdirSync(filesDir, { recursive: true });
+      fs.mkdirSync(infoDir, { recursive: true });
+      fs.writeFileSync(path.join(filesDir, 'item.txt'), 'secret');
+    }
+
+    const realLstat = fs.promises.lstat.bind(fs.promises);
+    vi.spyOn(fs.promises, 'lstat').mockImplementation(async (target, opts) => {
+      const stats = await realLstat(target, opts);
+      const p = String(target);
+      if (typeof stats.uid !== 'bigint') {
+        return stats;
+      }
+      if (p.startsWith(badOwnerMount)) {
+        return Object.assign(
+          Object.create(Object.getPrototypeOf(stats)),
+          stats,
+          {
+            uid: 2000n,
+            mode: 0o040700n,
+          },
+        );
+      }
+      if (p.startsWith(badModeMount)) {
+        return Object.assign(
+          Object.create(Object.getPrototypeOf(stats)),
+          stats,
+          {
+            uid: 1000n,
+            mode: 0o040777n,
+          },
+        );
+      }
+      return Object.assign(Object.create(Object.getPrototypeOf(stats)), stats, {
+        uid: 1000n,
+        mode: 0o040700n,
+      });
+    });
+
+    const bin = linuxBin({
+      home,
+      uid: 1000,
+      enforceOwnership: true,
+      readMounts: () =>
+        Promise.resolve(
+          [
+            `/dev/sdb1 ${posixPath(badOwnerMount)} ext4 rw 0 0`,
+            `/dev/sdc1 ${posixPath(badModeMount)} ext4 rw 0 0`,
+            `/dev/sdd1 ${posixPath(goodMount)} ext4 rw 0 0`,
+          ].join('\n'),
+        ),
+    });
+
+    const summary = await bin.query();
+    assert.deepStrictEqual(summary, {
+      items: 1,
+      bytes: 6,
+      volumes: [{ location: posixPath(goodMount), items: 1, bytes: 6 }],
+    });
+
+    await bin.empty();
+    assert.strictEqual(
+      fs.existsSync(
+        path.join(badOwnerMount, '.Trash-1000', 'files', 'item.txt'),
+      ),
+      true,
+    );
+    assert.strictEqual(
+      fs.existsSync(
+        path.join(badModeMount, '.Trash-1000', 'files', 'item.txt'),
+      ),
+      true,
+    );
+    assert.strictEqual(
+      fs.existsSync(path.join(goodMount, '.Trash-1000', 'files', 'item.txt')),
+      false,
+    );
   });
 });

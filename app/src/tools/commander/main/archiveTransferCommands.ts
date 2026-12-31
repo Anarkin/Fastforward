@@ -188,7 +188,9 @@ export class ArchiveTransferCommands {
     existing: unknown,
   ): Promise<void> {
     const { archives, platform, stock } = this.access;
-    const inside = archives?.within(other.folder);
+    const sourceFolder = shown.pane.folder;
+    const targetFolder = other.folder;
+    const inside = archives?.within(targetFolder);
     if (
       archives === undefined ||
       inside === undefined ||
@@ -216,7 +218,7 @@ export class ArchiveTransferCommands {
           archive.tree,
           inner,
           await arrivingFromDisk(
-            clashing.map((name) => path.join(shown.pane.folder, name)),
+            clashing.map((name) => path.join(sourceFolder, name)),
           ),
           platform,
         ),
@@ -233,9 +235,8 @@ export class ArchiveTransferCommands {
       this.host.refuse(page, strings.commander.namesAlike(alike));
       return;
     }
-    const { folder } = shown.pane;
     const into = await itemHoldingArchive(
-      folder,
+      sourceFolder,
       kept,
       [archive.file],
       platform,
@@ -243,7 +244,7 @@ export class ArchiveTransferCommands {
     if (into !== undefined) {
       this.host.refuse(
         page,
-        strings.commander.intoItself(path.join(folder, into)),
+        strings.commander.intoItself(path.join(sourceFolder, into)),
       );
       return;
     }
@@ -260,29 +261,35 @@ export class ArchiveTransferCommands {
     this.transfers.start(
       {
         plan: {
-          sources: kept.map((name) => path.join(folder, name)),
-          target: other.folder,
+          sources: kept.map((name) => path.join(sourceFolder, name)),
+          target: targetFolder,
           move,
         },
-        folder,
+        folder: sourceFolder,
         names: kept,
         archive: {
           job: move ? 'moveIn' : 'copyIn',
           file: archive.file,
-          at: other.folder,
+          at: targetFolder,
         },
       },
       archiveJob(path.basename(archive.file), async (options) => {
         const stocks =
           move && stock !== undefined
             ? await Promise.all(
-                kept.map((name) => stock(path.join(folder, name))),
+                kept.map((name) => stock(path.join(sourceFolder, name))),
               )
             : [];
-        const added = await archives.addItems(archive, inner, folder, kept, {
-          ...options,
-          free: kept.filter((name) => !clashing.includes(name)),
-        });
+        const added = await archives.addItems(
+          archive,
+          inner,
+          sourceFolder,
+          kept,
+          {
+            ...options,
+            free: kept.filter((name) => !clashing.includes(name)),
+          },
+        );
         if (added.kind === 'refused' && added.needsPassword === true) {
           archives.usePassword(archive.file, undefined);
         }
@@ -474,6 +481,7 @@ export class ArchiveTransferCommands {
     names: readonly string[],
     move: boolean,
   ): Promise<void> {
+    const sourceFolder = pane.folder;
     const found = archiveItems(this.access.archives, pane, names);
     if (
       found === undefined ||
@@ -523,11 +531,11 @@ export class ArchiveTransferCommands {
     this.transfers.start(
       {
         plan: {
-          sources: names.map((name) => path.join(pane.folder, name)),
+          sources: names.map((name) => path.join(sourceFolder, name)),
           target,
           move,
         },
-        folder: pane.folder,
+        folder: sourceFolder,
         names,
       },
       unpackingFirst(

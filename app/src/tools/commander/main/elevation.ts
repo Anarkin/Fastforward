@@ -112,6 +112,9 @@ export class Elevation {
         readAsAdministrator = true;
         pane.opening?.abort();
         pane.asked++;
+        pane.repositoriesAsked++;
+        pane.repositories = new Set();
+        pane.looked = undefined;
         this.host.clearPane?.(pane);
         pane.elevated = false;
         pane.entries = undefined;

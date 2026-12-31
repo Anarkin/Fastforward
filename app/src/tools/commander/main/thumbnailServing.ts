@@ -219,11 +219,13 @@ export class ThumbnailServing {
     read: string,
     encrypted: boolean,
   ): Promise<number | undefined> {
+    if (encrypted) {
+      return storedStatus;
+    }
     if (
-      !encrypted &&
-      (await this.access.thumbnails.has(
+      await this.access.thumbnails.has(
         this.thumbnailKeyOf(listed, box, pixelRatio),
-      ))
+      )
     ) {
       return storedStatus;
     }

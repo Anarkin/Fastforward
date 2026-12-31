@@ -458,4 +458,46 @@ suite('the one item of a compressed file', () => {
     assert.ok(multilineListing.kind === 'listed');
     assert.strictEqual(multilineListing.zipAes256, true);
   });
+
+  test('preserves multiline item Path values and handles thousands of multiline item fields without stack overflow', async () => {
+    const multilineItem = [
+      '--',
+      'Path = archive.tar.gz',
+      'Type = tar',
+      '',
+      '----------',
+      'Path = ',
+      '{',
+      'line1',
+      'line2.txt',
+      '}',
+      'Folder = -',
+      'Size = 5',
+      '',
+    ].join('\n');
+    const listing = await sevenZipReader(ran({ output: multilineItem })).list(
+      'archive.tar.gz',
+    );
+    assert.ok(listing.kind === 'listed');
+    assert.strictEqual(listing.items[0]?.path, 'line1\nline2.txt');
+
+    const manyLines: string[] = ['--', 'Type = zip', '', '----------'];
+    for (let index = 0; index < 15_000; index += 1) {
+      manyLines.push(
+        `Path = f${index}.txt`,
+        'Folder = -',
+        'Size = 1',
+        'Comment = ',
+        '{',
+        'note',
+        '}',
+        '',
+      );
+    }
+    const big = await sevenZipReader(
+      ran({ output: manyLines.join('\n') }),
+    ).list('many.zip');
+    assert.ok(big.kind === 'listed');
+    assert.strictEqual(big.items.length, 15_000);
+  });
 });

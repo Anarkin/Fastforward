@@ -1,10 +1,18 @@
 import * as assert from 'node:assert';
+import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { suite, test } from 'vitest';
 import type { ElevatedFileSystem } from '../../../../../tools/commander/main/elevated';
 import { strings } from '../../../../../lib/shared/strings';
 import { waitFor } from '../../../../helpers/fixtures';
-import { commander, plansOf, tab, forged } from './commanderFixtures';
+import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
+import {
+  type Listed,
+  commander,
+  plansOf,
+  tab,
+  forged,
+} from './commanderFixtures';
 import { root, at, folder, file } from './entryFixtures';
 
 suite('Commander tool', () => {
@@ -474,5 +482,182 @@ suite('Commander tool', () => {
       { level: 'error', message: strings.commander.transferAsAdministrator },
       { level: 'error', message: strings.commander.transferAsAdministrator },
     ]);
+  });
+
+  test('prunes nested moved files from disk Search View and refreshes subfolder drops in Flat View', async () => {
+    const work = tempFolder('transfer-search-flat');
+    try {
+      const sub = path.join(work, 'sub');
+      const other = path.join(work, 'other');
+      fs.mkdirSync(sub, { recursive: true });
+      fs.mkdirSync(other, { recursive: true });
+      const nestedFile = path.join(sub, 'b.txt');
+      const topFile = path.join(work, 'a.txt');
+      fs.writeFileSync(nestedFile, 'b');
+      fs.writeFileSync(topFile, 'a');
+
+      const made = commander({
+        [root]: [],
+        [work]: [file('a.txt'), folder('sub'), folder('other')],
+        [sub]: [file('b.txt')],
+        [other]: [],
+      });
+      await made.tool.show(made.page, tab);
+      await made.send({
+        type: 'goTo',
+        tab: '1',
+        side: 'left',
+        folder: root,
+        to: work,
+      });
+      await made.send({
+        type: 'goTo',
+        tab: '1',
+        side: 'right',
+        folder: root,
+        to: other,
+      });
+      await made.send({
+        type: 'search',
+        tab: '1',
+        side: 'left',
+        folder: work,
+        search: {
+          names: {
+            query: '.txt',
+            options: { caseSensitive: false, wholeWord: false, regex: false },
+          },
+          kind: 'all',
+          subfolders: true,
+          includeHidden: false,
+          includeOnline: false,
+        },
+      });
+      await waitFor(
+        () =>
+          made.page
+            .of('searchFiles')
+            .some((m) => m.side === 'left' && !m.progress.reading),
+        'search to finish',
+      );
+      await made.tool.dropped(made.page, [nestedFile], {
+        type: 'drop',
+        tab: '1',
+        side: 'right',
+        folder: other,
+        move: true,
+      });
+      assert.strictEqual(made.transfers.length, 1);
+      fs.unlinkSync(nestedFile);
+      const beforeSearchFiles = made.page.of('searchFiles').length;
+      made.transfers[0]?.listener.event({ type: 'done', stopped: false });
+      await waitFor(
+        () => made.page.of('searchFiles').length > beforeSearchFiles,
+        'nested moved file to be removed from search results',
+      );
+      const update = made.page.of('searchFiles').at(-1);
+      assert.ok(update !== undefined);
+      assert.deepStrictEqual(
+        update.folders.find((f) => f.under === `sub${path.sep}`)?.entries,
+        [],
+      );
+
+      const flatSub = path.join(work, 'sub');
+      const movedOut = path.join(flatSub, 'c.txt');
+      const droppedSource = path.join(other, 'd.txt');
+      fs.writeFileSync(movedOut, 'c');
+      fs.writeFileSync(droppedSource, 'd');
+      const flatListed: Record<string, Listed> = {
+        [root]: [],
+        [work]: [file('a.txt'), folder('sub'), folder('other')],
+        [flatSub]: [file('c.txt')],
+        [other]: [file('d.txt')],
+      };
+      const flatMade = commander(flatListed);
+      await flatMade.tool.show(flatMade.page, tab);
+      await flatMade.send({
+        type: 'goTo',
+        tab: '1',
+        side: 'left',
+        folder: root,
+        to: work,
+      });
+      await flatMade.send({
+        type: 'goTo',
+        tab: '1',
+        side: 'right',
+        folder: root,
+        to: flatSub,
+      });
+      await flatMade.send({ type: 'flat', tab: '1', side: 'left', flat: true });
+      await waitFor(
+        () =>
+          flatMade.page
+            .of('flatFiles')
+            .some((m) => m.side === 'left' && !m.progress.reading),
+        'flat view to finish',
+      );
+
+      const beforeDrop = flatMade.page.of('flatFiles').length;
+      await flatMade.tool.dropped(flatMade.page, [droppedSource], {
+        type: 'drop',
+        tab: '1',
+        side: 'right',
+        folder: flatSub,
+        move: false,
+      });
+      assert.strictEqual(flatMade.transfers.length, 1);
+      flatListed[flatSub] = [file('c.txt'), file('d.txt')];
+      flatMade.transfers[0]?.listener.event({ type: 'done', stopped: false });
+      await waitFor(
+        () =>
+          flatMade.page
+            .of('flatFiles')
+            .slice(beforeDrop)
+            .some((m) =>
+              m.folders.some(
+                (f) =>
+                  f.under === `sub${path.sep}` &&
+                  f.entries.some((e) => e.name === 'd.txt'),
+              ),
+            ),
+        'flat view to refresh subfolder after drop',
+      );
+
+      await flatMade.send({
+        type: 'goTo',
+        tab: '1',
+        side: 'right',
+        folder: flatSub,
+        to: other,
+      });
+      const beforeMove = flatMade.page.of('flatFiles').length;
+      await flatMade.tool.dropped(flatMade.page, [movedOut], {
+        type: 'drop',
+        tab: '1',
+        side: 'right',
+        folder: other,
+        move: true,
+      });
+      assert.strictEqual(flatMade.transfers.length, 2);
+      flatListed[flatSub] = [file('d.txt')];
+      flatMade.transfers[1]?.listener.event({ type: 'done', stopped: false });
+      await waitFor(
+        () =>
+          flatMade.page
+            .of('flatFiles')
+            .slice(beforeMove)
+            .some((m) =>
+              m.folders.some(
+                (f) =>
+                  f.under === `sub${path.sep}` &&
+                  f.entries.every((e) => e.name !== 'c.txt'),
+              ),
+            ),
+        'flat view to refresh subfolder after nested move out',
+      );
+    } finally {
+      removeFolder(work);
+    }
   });
 });
