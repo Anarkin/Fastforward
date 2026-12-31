@@ -68,18 +68,24 @@ suite('Dismissing menus and popups', () => {
     }
   });
 
-  test('closes on a click outside, but not in what it ignores or on a scrollbar', () => {
+  test('closes on a click outside or on another scrollbar cover, but not in what it ignores or on its own scrollbar', () => {
     const window = new EventTarget();
     const { menu, stop } = open(window, { ignore: '.context-menu' });
     try {
+      const ownCover = element('scrollbar-cover');
+      scrollbarCovered.set(ownCover, menu.element);
+      const otherCover = element('scrollbar-cover');
+      scrollbarCovered.set(otherCover, element('list'));
       window.dispatchEvent(pointerDown(menu.element));
       window.dispatchEvent(pointerDown(element('context-menu')));
-      window.dispatchEvent(pointerDown(element('scrollbar-cover')));
+      window.dispatchEvent(pointerDown(ownCover));
       assert.strictEqual(menu.closed, 0);
-      window.dispatchEvent(pointerDown(element('elsewhere')));
+      window.dispatchEvent(pointerDown(otherCover));
       assert.strictEqual(menu.closed, 1);
-      window.dispatchEvent(pointerDown(null));
+      window.dispatchEvent(pointerDown(element('elsewhere')));
       assert.strictEqual(menu.closed, 2);
+      window.dispatchEvent(pointerDown(null));
+      assert.strictEqual(menu.closed, 3);
     } finally {
       stop();
     }

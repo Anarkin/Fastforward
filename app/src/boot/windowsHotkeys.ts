@@ -39,7 +39,7 @@ export function windowsHotkeyHub(
   let running: RunningHotkey | undefined;
   let exiting: Promise<void> | undefined;
   const listeners = new Map<number, () => void>();
-  const openSlots = new Set<number>();
+  const openSlots = new Map<number, () => void>();
   let generation = 0;
   let nextId = 0;
   let nextSlot = 0;
@@ -115,13 +115,19 @@ export function windowsHotkeyHub(
     return { worker, shared, ready, exited: exitDone.promise, waiting };
   };
 
-  const sendAsk = async (ask: HotkeyAsk): Promise<boolean> => {
+  const sendAsk = async (
+    ask: HotkeyAsk,
+    stillValid?: () => boolean,
+  ): Promise<boolean> => {
     const mine = generation;
     for (let closing = exiting; closing !== undefined; closing = exiting) {
       await closing;
-      if (mine !== generation) {
+      if (mine !== generation || stillValid?.() === false) {
         return false;
       }
+    }
+    if (stillValid?.() === false) {
+      return false;
     }
     running ??= start();
     const { worker, shared, ready, waiting } = running;
@@ -142,9 +148,13 @@ export function windowsHotkeyHub(
   return {
     slot: (): GlobalHotkey => {
       const slotId = ++nextSlot;
-      openSlots.add(slotId);
       let closed = false;
       let bindSeq = 0;
+      openSlots.set(slotId, () => {
+        closed = true;
+        bindSeq += 1;
+        listeners.delete(slotId);
+      });
       return {
         bind: async (shortcut, onPress) => {
           const mine = ++bindSeq;
@@ -160,12 +170,15 @@ export function windowsHotkeyHub(
             return false;
           }
           listeners.set(slotId, onPress);
-          const ok = await sendAsk({
-            type: 'bind',
-            id: ++nextId,
-            slot: slotId,
-            hotkey: parsed,
-          });
+          const ok = await sendAsk(
+            {
+              type: 'bind',
+              id: ++nextId,
+              slot: slotId,
+              hotkey: parsed,
+            },
+            () => !closed && mine === bindSeq,
+          );
           if (!ok || closed) {
             if (mine === bindSeq) {
               listeners.delete(slotId);
@@ -198,6 +211,9 @@ export function windowsHotkeyHub(
       };
     },
     close: () => {
+      for (const markClosed of openSlots.values()) {
+        markClosed();
+      }
       openSlots.clear();
       closeWorker();
     },

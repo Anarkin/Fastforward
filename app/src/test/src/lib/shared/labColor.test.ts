@@ -1,6 +1,10 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
-import { parsedColor, tryParsedColor } from '../../../../lib/shared/cssColor';
+import {
+  hexOf,
+  parsedColor,
+  tryParsedColor,
+} from '../../../../lib/shared/cssColor';
 
 const rounded = (css: string) =>
   parsedColor(css).map((value, at) => (at === 3 ? value : Math.round(value)));
@@ -32,5 +36,18 @@ suite('Colors of the Lab spaces', () => {
     for (const css of ['oklch(1 0)', 'lab(a b c)', 'oklab(1 0 0 0)']) {
       assert.strictEqual(tryParsedColor(css), undefined, css);
     }
+  });
+
+  test('clamps out-of-gamut RGB and sRGB channels to valid hex bytes', () => {
+    assert.deepStrictEqual(
+      parsedColor('color(srgb 1.15 -0.05 0)'),
+      [255, 0, 0, 1],
+    );
+    assert.strictEqual(
+      hexOf(parsedColor('color(srgb 1.15 -0.05 0)')),
+      '#ff0000',
+    );
+    assert.strictEqual(hexOf(parsedColor('rgb(300 -10 128)')), '#ff0080');
+    assert.strictEqual(hexOf([260, -5, 16, 1]), '#ff0010');
   });
 });

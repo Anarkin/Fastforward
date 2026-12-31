@@ -104,16 +104,26 @@ export function createWindow(
     restores();
     placeChanged();
   });
-  window.on('resize', () => {
-    restores();
-    if (!reportsUserMoves) {
-      placeChanged();
-    }
-  });
   const kept = keptBounds(
     window,
     bounds ?? { ...window.getNormalBounds(), ...size },
   );
+  window.on('resize', () => {
+    restores();
+    if (reportsUserMoves) {
+      if (
+        window.isVisible() &&
+        !window.isMinimized() &&
+        !window.isMaximized() &&
+        !window.isFullScreen() &&
+        kept.resize()
+      ) {
+        placeChanged();
+      }
+    } else {
+      placeChanged();
+    }
+  });
   window.on('resized', () => {
     kept.resized();
     placeChanged();

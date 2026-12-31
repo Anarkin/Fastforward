@@ -128,10 +128,13 @@ export function decodedText(
     return undefined;
   }
   const bom = startsWithMark(bytes, encoding);
+  const coding = codingOf(encoding);
+  const body = bytes.subarray(bom ? (markBytesOf(encoding)?.length ?? 0) : 0);
+  const slice = whole
+    ? body
+    : body.subarray(0, coding.boundaryBefore(body, body.length));
   return {
-    text: codingOf(encoding).decode(
-      bytes.subarray(bom ? (markBytesOf(encoding)?.length ?? 0) : 0),
-    ),
+    text: coding.decode(slice),
     encoding,
     bom,
   };

@@ -219,7 +219,11 @@ suite('Virtual rows', () => {
       assert.ok(main);
       const root = createRoot(main);
       const keys = Array.from({ length: 1000 }, (_, index) => `row:${index}`);
-      const list = (place: string, kept: number | undefined) => (
+      const list = (
+        place: string,
+        kept: number | undefined,
+        selected?: string,
+      ) => (
         <VirtualRows
           scrolling={defaultScrolling}
           rows={{
@@ -228,7 +232,7 @@ suite('Virtual rows', () => {
             indexOf: (key: string) => keys.indexOf(key),
           }}
           renderRow={(index) => keys[index]}
-          selectedKey={undefined}
+          selectedKey={selected}
           initialRect={{ width: 400, height: 240 }}
           placeKey={place}
           initialOffset={kept}
@@ -238,11 +242,27 @@ suite('Virtual rows', () => {
       await act(async () => root.render(list('one', undefined)));
       const scroller = main.querySelector('.virtual-rows');
       assert.ok(scroller);
+      Object.defineProperty(scroller, 'clientHeight', { value: 240 });
+      Object.defineProperty(scroller, 'scrollHeight', { value: 20_000 });
+      Reflect.set(
+        scroller,
+        'scrollTo',
+        (first: number | { top?: number }, second?: number) => {
+          scroller.scrollTop =
+            typeof first === 'number' ? (second ?? 0) : (first.top ?? 0);
+        },
+      );
       scroller.scrollTop = 300;
       await act(async () => root.render(list('two', 120)));
       const placed = [scroller.scrollTop];
       await act(async () => root.render(list('three', undefined)));
       placed.push(scroller.scrollTop);
+      await act(async () => root.render(list('four', 120, 'row:0')));
+      await act(async () => root.render(list('five', undefined, 'row:50')));
+      assert.ok(
+        scroller.scrollTop > 0,
+        `expected selected row to be revealed, got ${scroller.scrollTop}`,
+      );
       assert.ok(
         main.querySelector('.virtual-rows') === scroller,
         'the list kept',

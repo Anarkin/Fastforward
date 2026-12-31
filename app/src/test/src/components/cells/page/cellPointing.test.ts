@@ -62,6 +62,16 @@ suite('Text under the pointer', () => {
     assert.strictEqual(unitUnder(rows, advance, rowHeight, 15, 20), undefined);
     assert.strictEqual(unitUnder(rows, advance, rowHeight, 3, -1), undefined);
     assert.strictEqual(unitUnder(rows, advance, rowHeight, 3, 40), undefined);
+
+    const guttered = shown([rowOf('0123456789', 0)], {
+      left: 40,
+      first: 4,
+      parts: [{ from: 3, to: 10, column: 3 }],
+    });
+    assert.strictEqual(
+      unitUnder(guttered, advance, rowHeight, 35, 3),
+      undefined,
+    );
   });
 
   test('finds the row by how far down the pointer is and the character by how far across, at the edge between two characters nearest to it', () => {

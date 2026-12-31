@@ -172,18 +172,20 @@ suite('The parts of a path, as the commander lists them', () => {
   test('draws a path in a repository by the looks of the file in its worktree, showing only the part in the repository', () => {
     const known = knownWith(new Map(), [
       {
-        path: 'C:\\repo\\.config\\a.log',
-        parts: [folder, folder, hiddenFolder, file],
+        path: 'C:\\repo\\src\\.config\\a.log',
+        parts: [folder, folder, folder, hiddenFolder, file],
       },
     ]);
+    const asked: string[] = [];
     assert.strictEqual(
       renderToStaticMarkup(
-        <PathLooksContext value={source(known)}>
-          <PathName path=".config/a.log" file root={'C:\\repo'} />
+        <PathLooksContext value={source(known, asked)}>
+          <PathName path="src/.config/a.log" file root={'C:\\repo'} />
         </PathLooksContext>,
       ),
-      '<span class="path-piece"><span class="path-part hidden">.config</span>/</span><span class="path-piece"><span class="path-part colored" style="--file-color:light-dark(blue, blue)">a.log</span></span>',
+      '<span class="path-piece"><span class="path-part">src</span>/</span><span class="path-piece"><span class="path-part hidden">.config</span>/</span><span class="path-piece"><span class="path-part colored" style="--file-color:light-dark(blue, blue)">a.log</span></span>',
     );
+    assert.deepStrictEqual(asked, []);
   });
 
   test('draws a path cut short in a box of the color of its last part, so the ellipsis that ends it is in the color of the name it cuts, the parts keeping their own', () => {

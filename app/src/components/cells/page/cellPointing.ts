@@ -89,7 +89,7 @@ export function unitUnder(
   y: number,
 ): UnitUnder | undefined {
   const { rows, parts, first, tops, left = 0 } = shown;
-  if (y < 0) {
+  if (x < left || y < 0) {
     return undefined;
   }
   const index = tops === undefined ? Math.floor(y / rowHeight) : rowAt(tops, y);

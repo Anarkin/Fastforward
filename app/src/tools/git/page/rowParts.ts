@@ -1,7 +1,6 @@
 import type { FileColors } from '../../../lib/page/fileColors';
 import {
   isWhole,
-  joinedPath,
   shownParts,
   wholePath,
   type KnownLooks,
@@ -36,7 +35,7 @@ export function rowParts(
     readonly dotHides: boolean;
   },
 ): RowParts {
-  const whole = joinedPath(root, name);
+  const whole = wholePath(root, name);
   const count = pathParts(name).length;
   const looks = isWhole(whole)
     ? pathParts(whole).map((part) => known.get(part.path))

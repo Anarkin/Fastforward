@@ -35,6 +35,15 @@ function handleOf(window: BrowserWindow): unknown {
   return koffi.decode(window.getNativeWindowHandle(), 'void *');
 }
 
+function skipping(window: BrowserWindow): boolean {
+  return (
+    window.isDestroyed() ||
+    window.isMinimized() ||
+    window.isMaximized() ||
+    window.isFullScreen()
+  );
+}
+
 export function windowsPixels(byElectron: WindowPixels): WindowPixels {
   const user32 = koffi.load('user32.dll');
   const rectStruct = structOnce('WindowsPixelsRect', {
@@ -116,7 +125,7 @@ export function windowsPixels(byElectron: WindowPixels): WindowPixels {
         y,
         done: inTurn(window, (handle) => {
           moves.delete(window);
-          if (window.isMaximized() || window.isFullScreen()) {
+          if (skipping(window)) {
             return undefined;
           }
           const outer = rectOf(handle);
@@ -173,7 +182,7 @@ export function windowsPixels(byElectron: WindowPixels): WindowPixels {
       }),
     sizeClientTo: (window, pixels) =>
       inTurn(window, (handle) => {
-        if (window.isMaximized() || window.isFullScreen()) {
+        if (skipping(window)) {
           return undefined;
         }
         const outer = rectOf(handle);
@@ -192,11 +201,8 @@ export function windowsPixels(byElectron: WindowPixels): WindowPixels {
       }),
     sizeTo: (window, size) =>
       inTurn(window, async (handle) => {
-        if (window.isMaximized() || window.isFullScreen()) {
-          return;
-        }
         for (let tried = 0; tried < sizingTries; tried++) {
-          if (window.isDestroyed()) {
+          if (skipping(window)) {
             return;
           }
           const seen = window.getBounds();

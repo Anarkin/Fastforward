@@ -237,6 +237,8 @@ export function VirtualRows({
       placed.current = placeKey;
       restored.current = false;
       revealed.current = revealAtStart ? undefined : reveal;
+      holding.current?.stop();
+      holding.current = undefined;
     }
   });
   useLayoutEffect(() => {

@@ -751,4 +751,23 @@ suite('Shell store', () => {
       { type: 'partLooks', paths: ['/reasked'] },
     ]);
   });
+
+  test('cancels a replaced quit or close-window confirmation when overwritten by another confirmation', () => {
+    const { posted, store } = posting();
+    store
+      .getState()
+      .receive({ type: 'tabs', tabs: [terminal, git], active: '1' });
+    store.getState().receive({ type: 'confirmQuit' });
+    store.getState().receive({ type: 'confirmCloseWindow' });
+    assert.deepStrictEqual(posted, [{ type: 'cancelQuit' }]);
+    posted.length = 0;
+
+    store.getState().closeTab('1');
+    assert.deepStrictEqual(posted, [{ type: 'cancelCloseWindow' }]);
+    posted.length = 0;
+
+    store.getState().receive({ type: 'confirmQuit' });
+    store.getState().receive({ type: 'confirmQuit', note: 'Still running' });
+    assert.deepStrictEqual(posted, []);
+  });
 });

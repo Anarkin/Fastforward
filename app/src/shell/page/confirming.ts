@@ -30,6 +30,31 @@ export function windowConfirming(message: ToWebview): Confirming | undefined {
   }
 }
 
+export function cancelOf(
+  confirming: Confirming | undefined,
+): ToHost | undefined {
+  if (confirming?.kind === 'quit') {
+    return { type: 'cancelQuit' };
+  }
+  if (confirming?.kind === 'window') {
+    return { type: 'cancelCloseWindow' };
+  }
+  return undefined;
+}
+
+export function cancelReplaced(
+  previous: Confirming | undefined,
+  next: Confirming | undefined,
+  post: (message: ToHost) => void,
+): void {
+  if (previous !== undefined && previous.kind !== next?.kind) {
+    const cancel = cancelOf(previous);
+    if (cancel !== undefined) {
+      post(cancel);
+    }
+  }
+}
+
 export function closingOf(confirming: Confirming, save: boolean): ToHost {
   switch (confirming.kind) {
     case 'tab':

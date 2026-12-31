@@ -8,7 +8,7 @@ export type ReadBytes = (position: number, length: number) => Promise<Buffer>;
 const openReadOnlyFlags =
   fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK ?? 0);
 
-async function openRegularFile(file: string) {
+export async function openRegularFile(file: string) {
   if (isDevicePath(file)) {
     throw Object.assign(new Error('Not a file'), { code: 'EINVAL' });
   }

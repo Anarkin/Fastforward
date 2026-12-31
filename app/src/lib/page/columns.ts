@@ -2,6 +2,7 @@ import { tabCode } from '../shared/characterCodes';
 import { graphemes, type Units } from './graphemes';
 import { onceAText } from './onceAText';
 import { tabSizeOf, tabStop } from './tabStops';
+import { brokenLines } from './textLines';
 import type { TextWidths } from './textWidths';
 import { joins, standsAlone } from './joined';
 
@@ -158,7 +159,7 @@ export function widestColumns(
 ): number {
   let widest = 0;
   const others: string[] = [];
-  for (const line of text.split('\n')) {
+  for (const { text: line } of brokenLines(text)) {
     if (!keptWhole(line)) {
       continue;
     }
@@ -261,7 +262,14 @@ export function shownWithin(
   endColumn: number,
   widths?: TextWidths,
 ): { readonly from: number; readonly to: number; readonly column: number } {
-  if (plainFor(widths).test(text.slice(from, Math.min(to, from + endColumn)))) {
+  const end = Math.min(to, from + endColumn);
+  if (
+    plainFor(widths).test(text.slice(from, end)) &&
+    (widths === undefined ||
+      end === from ||
+      end >= to ||
+      !joinsAfter(text, end - 1))
+  ) {
     const start = Math.min(to, from + startColumn);
     return {
       from: start,

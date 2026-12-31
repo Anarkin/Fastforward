@@ -1,6 +1,5 @@
 import { byteOrderMarkOf } from '../../../components/encodings/shared/byteOrderMarks';
 import type { FileTabSize } from '../../../lib/shared/tabSize';
-import { fs } from '../../../lib/main/files';
 import { strings } from '../../../lib/shared/strings';
 import { postTool, type Page } from '../../../shell/main/toolContract';
 import {
@@ -15,7 +14,7 @@ import {
   type TextEncoding,
 } from '../../../components/encodings/shared/textEncodings';
 import type { WatchFolder } from '../../../lib/main/watch';
-import { sampledVersion } from '../../../lib/main/fileVersions';
+import { sampledVersionOf } from '../../../lib/main/fileVersions';
 import {
   lineStartsIn,
   readBudgetBytes,
@@ -25,13 +24,14 @@ import {
 } from '../../../components/viewer/main/textRows';
 import { codingOf } from '../../../components/encodings/main/textCodings';
 import {
-  firstBytes,
   isUtf8,
   looksBinary,
   utf16Order,
+  utf8CheckBytes,
 } from '../../../components/encodings/main/encodingDetection';
 import {
   blockCache,
+  openRegularFile,
   readingFile,
   readWithinLimit,
 } from '../../../lib/main/fileBlocks';
@@ -72,11 +72,19 @@ export class Viewers {
     readonly detected: TextEncoding | undefined;
     readonly hidden: readonly boolean[];
   }> {
-    const stats = await fs.promises.stat(read, { bigint: true });
-    const hidden = await this.hiddenParts(file);
+    const { handle, stats } = await openRegularFile(read);
     const size = Number(stats.size);
-    const version = await sampledVersion(read, stats);
-    const first = await firstBytes(read);
+    let version: string;
+    let first: Buffer;
+    try {
+      version = await sampledVersionOf(handle, stats);
+      const buffer = Buffer.alloc(Math.min(utf8CheckBytes, size));
+      const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
+      first = buffer.subarray(0, bytesRead);
+    } finally {
+      await handle.close();
+    }
+    const hidden = await this.hiddenParts(file);
     const utf = byteOrderMarkOf(first) ?? utf16Order(first);
     const binary = utf === undefined && looksBinary(first);
     const detected =

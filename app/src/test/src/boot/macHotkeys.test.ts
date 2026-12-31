@@ -265,5 +265,10 @@ suite('macOS native global hotkey hub', () => {
     assert.strictEqual(unregistered.length, 2);
     assert.strictEqual(handlerRemoved, 1);
     assert.strictEqual(callbackUnregistered, 1);
+
+    const lateSlot = hub.slot();
+    hub.close();
+    assert.strictEqual(await lateSlot.bind('Ctrl+Í', () => {}), false);
+    assert.strictEqual(registered.length, 2);
   });
 });

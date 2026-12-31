@@ -115,4 +115,22 @@ suite('The encoding of a file', () => {
       ],
     );
   });
+
+  test('drops trailing incomplete code units when whole is false instead of emitting U+FFFD', () => {
+    const cutUtf8 = Buffer.from('a€', 'utf8').subarray(0, 3);
+    assert.deepStrictEqual(decodedText(cutUtf8, 'windows-1252', false), {
+      text: 'a',
+      encoding: 'utf-8',
+      bom: false,
+    });
+    const cutSurrogate = Buffer.concat([
+      Buffer.from([0xff, 0xfe]),
+      Buffer.from('a😀', 'utf16le').subarray(0, 4),
+    ]);
+    assert.deepStrictEqual(decodedText(cutSurrogate, 'windows-1252', false), {
+      text: 'a',
+      encoding: 'utf-16le',
+      bom: true,
+    });
+  });
 });

@@ -135,9 +135,11 @@ export function useStripReport(
         top: nav.top,
         bottom: nav.bottom,
         firstTabLeft:
-          tab?.left ??
           row.getBoundingClientRect().left +
-            (parseFloat(getComputedStyle(row).paddingLeft) || 0),
+          (parseFloat(
+            row.ownerDocument.defaultView?.getComputedStyle(row).paddingLeft ??
+              '',
+          ) || 0),
         tabTop: tab?.top ?? nav.top,
         tabs: row.querySelectorAll('[role="tab"]').length,
       };

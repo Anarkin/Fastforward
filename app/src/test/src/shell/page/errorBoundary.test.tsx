@@ -192,6 +192,18 @@ suite('Error boundary', () => {
         { type: 'closeWindow', save: true },
         { type: 'closeWindow' },
       ]);
+      posted.length = 0;
+      await send({ type: 'confirmQuit' });
+      await send({ type: 'confirmQuit', note: 'Still running' });
+      assert.deepStrictEqual(posted, []);
+      await send({ type: 'confirmCloseWindow' });
+      assert.deepStrictEqual(posted, [{ type: 'cancelQuit' }]);
+      posted.length = 0;
+      await send({ type: 'confirmQuit' });
+      assert.deepStrictEqual(posted, [{ type: 'cancelCloseWindow' }]);
+      posted.length = 0;
+      await click(strings.confirm.cancel);
+      assert.deepStrictEqual(posted, [{ type: 'cancelQuit' }]);
       assert.strictEqual(dialog(), null);
       await act(async () => {
         root.unmount();

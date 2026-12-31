@@ -112,4 +112,36 @@ suite('File versions', () => {
     const unreadable = await fileStampOf(folder, 1024 * 1024);
     assert.match(unreadable ?? '', /^unreadable:/);
   });
+
+  test('opens with O_NONBLOCK and rejects device paths and non-regular files in sampledVersion and fileStampOf', async () => {
+    const file = written('plain.txt', Buffer.from('hello'));
+    const flagsSeen: (string | number | undefined)[] = [];
+    const realOpen = fs.promises.open;
+    Reflect.set(
+      fs.promises,
+      'open',
+      async (target: fs.PathLike, flags?: string | number, mode?: fs.Mode) => {
+        flagsSeen.push(flags);
+        return realOpen(target, flags, mode);
+      },
+    );
+    try {
+      await sampledVersion(file, stats(5));
+      await fileStampOf(file, 1024);
+      const expectedFlags =
+        fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK ?? 0);
+      assert.deepStrictEqual(flagsSeen, [expectedFlags, expectedFlags]);
+      await assert.rejects(sampledVersion(folder, stats(0)));
+      if (process.platform === 'win32') {
+        flagsSeen.length = 0;
+        const device = path.join(folder, 'con.txt');
+        await assert.rejects(sampledVersion(device, stats(0)));
+        const stamp = await fileStampOf(device, 1024);
+        assert.match(stamp ?? '', /^unreadable:/);
+        assert.deepStrictEqual(flagsSeen, []);
+      }
+    } finally {
+      Reflect.set(fs.promises, 'open', realOpen);
+    }
+  });
 });

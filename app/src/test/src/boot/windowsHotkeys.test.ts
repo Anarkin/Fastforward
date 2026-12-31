@@ -130,4 +130,63 @@ suite('Windows global hotkey hub', () => {
     assert.strictEqual(process.listenerCount('exit'), before);
     hub.close();
   });
+
+  test('does not register a leaked hotkey when unbind or close races with bind awaiting worker shutdown, and closes issued slots on hub close', async () => {
+    const asksLog = path.join(folder, 'asks.log');
+    fs.writeFileSync(
+      path.join(folder, 'hotkeyWorker.js'),
+      `
+const fs = require('node:fs');
+const { parentPort, workerData } = require('node:worker_threads');
+const flags = new Int32Array(workerData.shared);
+const threads = new Uint32Array(workerData.shared);
+Atomics.store(threads, ${hotkeyThreadIdAt}, 4242);
+parentPort.postMessage({ type: 'ready' });
+parentPort.on('message', (ask) => {
+  fs.appendFileSync(${JSON.stringify(asksLog)}, JSON.stringify(ask) + '\\n');
+  parentPort.postMessage({ type: 'bound', id: ask.id, ok: true });
+});
+const timer = setInterval(() => {
+  if (Atomics.load(flags, ${hotkeyCloseAskedAt}) !== 0) {
+    clearInterval(timer);
+    setTimeout(() => process.exit(0), 60);
+  }
+}, 5);
+`,
+    );
+    const hub = windowsHotkeyHub(folder, folder);
+    assert.ok(hub !== undefined);
+    try {
+      const first = hub.slot();
+      assert.strictEqual(await first.bind('Ctrl+J', () => {}), true);
+      first.close();
+
+      const second = hub.slot();
+      const pendingBind = second.bind('Ctrl+K', () => {});
+      await second.unbind();
+      assert.strictEqual(await pendingBind, false);
+
+      const lines: unknown[] = fs
+        .readFileSync(asksLog, 'utf8')
+        .trim()
+        .split('\n')
+        .filter(Boolean)
+        .map((line): unknown => JSON.parse(line));
+      assert.deepStrictEqual(
+        lines.filter(
+          (entry) =>
+            typeof entry === 'object' &&
+            entry !== null &&
+            'slot' in entry &&
+            entry.slot === 2,
+        ),
+        [],
+      );
+
+      hub.close();
+      assert.strictEqual(await second.bind('Ctrl+L', () => {}), false);
+    } finally {
+      hub.close();
+    }
+  });
 });

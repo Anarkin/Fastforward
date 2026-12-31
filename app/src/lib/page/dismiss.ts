@@ -16,7 +16,7 @@ function isNode(target: object | null | undefined): target is Node {
   return target !== null && target !== undefined && 'nodeType' in target;
 }
 
-function isElement(target: EventTarget | null): target is Element {
+function isElement(target: object | null | undefined): target is Element {
   return isNode(target) && 'closest' in target;
 }
 
@@ -30,13 +30,13 @@ export function listenForDismiss(
   layers.push(layer);
   const onPointerDown = (event: Event) => {
     const clicked = event.target;
+    const cover = isElement(clicked)
+      ? clicked.closest(`.${scrollbarCoverClass}`)
+      : null;
+    const hit = (cover && scrollbarCovered.get(cover)) ?? clicked;
     const inside =
-      (isNode(clicked) && element.current?.contains(clicked)) ||
-      (isElement(clicked) &&
-        clicked.closest(`.${scrollbarCoverClass}`) !== null) ||
-      (ignore !== undefined &&
-        isElement(clicked) &&
-        clicked.closest(ignore) !== null);
+      (isNode(hit) && element.current?.contains(hit)) ||
+      (ignore !== undefined && isElement(hit) && hit.closest(ignore) !== null);
     if (!inside) {
       onClose();
     }

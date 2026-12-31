@@ -122,4 +122,38 @@ suite('Ranges of a file served', () => {
       removeFolder(folder);
     }
   });
+
+  test('rejects directories and device paths before returning headers, and opens with O_NONBLOCK', async () => {
+    const folder = tempFolder('file-ranges');
+    const flagsSeen: (string | number | undefined)[] = [];
+    const realOpen = fs.promises.open;
+    Reflect.set(
+      fs.promises,
+      'open',
+      async (target: fs.PathLike, flags?: string | number, mode?: fs.Mode) => {
+        flagsSeen.push(flags);
+        return realOpen(target, flags, mode);
+      },
+    );
+    try {
+      const file = path.join(folder, 'book.pdf');
+      fs.writeFileSync(file, '0123456789');
+      const response = await fileResponse(file, 'application/pdf', null);
+      assert.strictEqual(await response.text(), '0123456789');
+      assert.deepStrictEqual(flagsSeen, [
+        fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK ?? 0),
+      ]);
+      await assert.rejects(fileResponse(folder, 'application/pdf', null));
+      if (process.platform === 'win32') {
+        flagsSeen.length = 0;
+        await assert.rejects(
+          fileResponse(path.join(folder, 'con.pdf'), 'application/pdf', null),
+        );
+        assert.deepStrictEqual(flagsSeen, []);
+      }
+    } finally {
+      Reflect.set(fs.promises, 'open', realOpen);
+      removeFolder(folder);
+    }
+  });
 });

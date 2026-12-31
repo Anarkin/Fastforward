@@ -189,4 +189,21 @@ suite('Columns of the rows of a file viewed', () => {
       column: 0,
     });
   });
+
+  test('does not split a trailing combining mark at endColumn in shownWithin', () => {
+    const accented = `abce${String.fromCharCode(0x301)}z`;
+    const cells = { char: 10, of: () => 10 };
+    assert.deepStrictEqual(
+      shownWithin(accented, 0, accented.length, 0, 4, cells),
+      {
+        from: 0,
+        to: 5,
+        column: 0,
+      },
+    );
+  });
+
+  test('splits lone carriage returns when measuring widestColumns', () => {
+    assert.strictEqual(widestColumns('abcd\ref\rghi', undefined, whole), 5);
+  });
 });

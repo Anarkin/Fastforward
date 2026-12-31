@@ -126,8 +126,11 @@ function parsedHsl(body: string): Rgba | undefined {
   ];
 }
 
+const clampedChannel = (value: number): number =>
+  Math.min(255, Math.max(0, value));
+
 const rgbChannel = (token: ColorToken): number =>
-  token.unit === '%' ? (token.value * 255) / 100 : token.value;
+  clampedChannel(token.unit === '%' ? (token.value * 255) / 100 : token.value);
 
 function parsedRgb(body: string): Rgba | undefined {
   const tokens = tokensOf(body);
@@ -143,7 +146,9 @@ function parsedRgb(body: string): Rgba | undefined {
 }
 
 const spaceChannel = (token: ColorToken): number =>
-  token.unit === '%' ? (token.value * 255) / 100 : token.value * 255;
+  clampedChannel(
+    token.unit === '%' ? (token.value * 255) / 100 : token.value * 255,
+  );
 
 function parsedSpace(body: string): Rgba | undefined {
   const tokens = tokensOf(body);
@@ -191,5 +196,9 @@ export function parsedColor(css: string): Rgba {
 
 export const hexOf = ([red, green, blue]: Rgba): string =>
   `#${[red, green, blue]
-    .map((channel) => Math.round(channel).toString(16).padStart(2, '0'))
+    .map((channel) =>
+      Math.min(255, Math.max(0, Math.round(channel)))
+        .toString(16)
+        .padStart(2, '0'),
+    )
     .join('')}`;

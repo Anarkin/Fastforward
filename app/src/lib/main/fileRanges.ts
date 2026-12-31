@@ -1,5 +1,5 @@
-import { fs } from './files';
 import type { FileHandle } from './files';
+import { openRegularFile } from './fileBlocks';
 
 export interface ByteRange {
   readonly start: number;
@@ -34,28 +34,18 @@ export function byteRange(
 const chunkBytes = 256 * 1024;
 
 function body(
-  file: string,
+  openHandle: FileHandle,
   start: number,
   end: number,
 ): ReadableStream<Uint8Array> {
-  let handle: FileHandle | undefined;
-  let finished = false;
+  let handle: FileHandle | undefined = openHandle;
   let position = start;
   const finish = async () => {
-    finished = true;
     const open = handle;
     handle = undefined;
     await open?.close();
   };
   return new ReadableStream<Uint8Array>({
-    start: async () => {
-      const opened = await fs.promises.open(file, 'r');
-      if (finished) {
-        await opened.close();
-      } else {
-        handle = opened;
-      }
-    },
     pull: async (controller) => {
       const length = Math.min(chunkBytes, end + 1 - position);
       const bytes = new Uint8Array(Math.max(0, length));
@@ -87,30 +77,43 @@ export async function fileResponse(
   type: string,
   rangeHeader: string | null,
 ): Promise<Response> {
-  const { size } = await fs.promises.stat(file);
-  const range = byteRange(rangeHeader, size);
-  const headers = {
-    'content-type': type,
-    'accept-ranges': 'bytes',
-    'cache-control': 'no-store',
-  };
-  if (range === 'unsatisfiable') {
-    return new Response(null, {
-      status: 416,
-      headers: { ...headers, 'content-range': `bytes */${size}` },
+  const { handle, stats } = await openRegularFile(file);
+  try {
+    const size = Number(stats.size);
+    const range = byteRange(rangeHeader, size);
+    const headers = {
+      'content-type': type,
+      'accept-ranges': 'bytes',
+      'cache-control': 'no-store',
+    };
+    if (range === 'unsatisfiable') {
+      await handle.close();
+      return new Response(null, {
+        status: 416,
+        headers: { ...headers, 'content-range': `bytes */${size}` },
+      });
+    }
+    if (range === undefined) {
+      if (size === 0) {
+        await handle.close();
+        return new Response(null, {
+          headers: { ...headers, 'content-length': '0' },
+        });
+      }
+      return new Response(body(handle, 0, size - 1), {
+        headers: { ...headers, 'content-length': String(size) },
+      });
+    }
+    return new Response(body(handle, range.start, range.end), {
+      status: 206,
+      headers: {
+        ...headers,
+        'content-length': String(range.end - range.start + 1),
+        'content-range': `bytes ${range.start}-${range.end}/${size}`,
+      },
     });
+  } catch (error) {
+    await handle.close().catch(() => undefined);
+    throw error;
   }
-  if (range === undefined) {
-    return new Response(size === 0 ? null : body(file, 0, size - 1), {
-      headers: { ...headers, 'content-length': String(size) },
-    });
-  }
-  return new Response(body(file, range.start, range.end), {
-    status: 206,
-    headers: {
-      ...headers,
-      'content-length': String(range.end - range.start + 1),
-      'content-range': `bytes ${range.start}-${range.end}/${size}`,
-    },
-  });
 }

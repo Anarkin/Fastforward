@@ -4,7 +4,7 @@ import { strings } from '../../lib/shared/strings';
 import type { ToHost } from '../shared/protocol';
 import { confirmsClose, type DropFiles } from '../shared/tools';
 import { movedTab } from './tabDrag';
-import { closingOf } from './confirming';
+import { cancelOf, cancelReplaced, closingOf } from './confirming';
 import { toolChannels } from './toolChannels';
 import {
   shellDefaults,
@@ -59,7 +59,9 @@ export function createShellStore(
           } else if (message.type === 'partLooks') {
             looks.answered(message.looks);
           }
+          const previous = get().confirming;
           set((state) => received(state, message, () => ++noticesShown));
+          cancelReplaced(previous, get().confirming, post);
         }
       },
       channels,
@@ -102,18 +104,22 @@ export function createShellStore(
       closeTab: (id) => {
         const tab = get().tabs?.find((each) => each.id === id);
         if (tab?.unsaved === true) {
+          const previous = get().confirming;
           set((state) => ({
             confirming: { kind: 'unsavedTab', tab },
             popups: withPopup(state.popups, 'confirm', true),
           }));
+          cancelReplaced(previous, get().confirming, post);
         } else if (
           tab !== undefined &&
           (confirmsClose[tab.tool] || tab.pinned === true)
         ) {
+          const previous = get().confirming;
           set((state) => ({
             confirming: { kind: 'tab', tab },
             popups: withPopup(state.popups, 'confirm', true),
           }));
+          cancelReplaced(previous, get().confirming, post);
         } else {
           post({ type: 'closeTab', tab: id });
         }
@@ -147,10 +153,9 @@ export function createShellStore(
           confirming: undefined,
           popups: withPopup(state.popups, 'confirm', false),
         }));
-        if (confirming?.kind === 'quit') {
-          post({ type: 'cancelQuit' });
-        } else if (confirming?.kind === 'window') {
-          post({ type: 'cancelCloseWindow' });
+        const cancel = cancelOf(confirming);
+        if (cancel !== undefined) {
+          post(cancel);
         }
       },
       openWith: () => {

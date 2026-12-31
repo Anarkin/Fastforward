@@ -2,13 +2,20 @@ import { messageOf } from '../../lib/shared/errors';
 import {
   Component,
   useEffect,
+  useRef,
   useState,
   type ErrorInfo,
   type ReactNode,
 } from 'react';
 import { errorText } from '../../lib/page/errors';
 import type { ToHost, ToWebview } from '../shared/protocol';
-import { closingOf, windowConfirming, type Confirming } from './confirming';
+import {
+  cancelOf,
+  cancelReplaced,
+  closingOf,
+  windowConfirming,
+  type Confirming,
+} from './confirming';
 import { ShellConfirm } from './confirmPopup';
 import { TitleBar } from './titleBar';
 import { strings } from '../../lib/shared/strings';
@@ -29,18 +36,23 @@ export function Crash({
   post: (message: ToHost) => void;
 }) {
   const [asking, setAsking] = useState<Confirming | undefined>(undefined);
+  const askingRef = useRef<Confirming | undefined>(undefined);
   useEffect(
     () =>
       listen((message) => {
         const confirming = windowConfirming(message);
         if (confirming !== undefined) {
+          const previous = askingRef.current;
+          askingRef.current = confirming;
           setAsking(confirming);
+          cancelReplaced(previous, confirming, post);
         }
       }),
-    [listen],
+    [listen, post],
   );
   const answer = (save: boolean) => {
     if (asking !== undefined) {
+      askingRef.current = undefined;
       setAsking(undefined);
       post(closingOf(asking, save));
     }
@@ -60,12 +72,11 @@ export function Crash({
           onConfirm={() => answer(true)}
           onDontSave={() => answer(false)}
           onCancel={() => {
-            const wasKind = asking.kind;
+            const cancel = cancelOf(asking);
+            askingRef.current = undefined;
             setAsking(undefined);
-            if (wasKind === 'quit') {
-              post({ type: 'cancelQuit' });
-            } else if (wasKind === 'window') {
-              post({ type: 'cancelCloseWindow' });
+            if (cancel !== undefined) {
+              post(cancel);
             }
           }}
         />

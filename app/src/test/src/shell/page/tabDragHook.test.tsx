@@ -25,10 +25,12 @@ interface Harness {
 function DragProbe({
   harness,
   tearing,
+  currentTabs = tabs,
   onReady,
 }: {
   readonly harness: Harness;
   readonly tearing: Tearing | undefined;
+  readonly currentTabs?: readonly TabInfo[];
   readonly onReady: (
     drag: ReturnType<typeof useTabDrag>,
     strip: HTMLDivElement,
@@ -37,8 +39,8 @@ function DragProbe({
   const strip = useRef<HTMLDivElement>(null);
   const drag = useTabDrag(
     strip,
-    tabs,
-    '1',
+    currentTabs,
+    currentTabs[0]?.id,
     () => {},
     () => {},
     tearing,
@@ -135,12 +137,16 @@ async function mountDrag() {
   assert.ok(main);
   let latest: ReturnType<typeof useTabDrag> | undefined;
   const root = createRoot(main);
-  const renderWith = (tearing: Tearing | undefined) => {
+  const renderWith = (
+    tearing: Tearing | undefined,
+    currentTabs: readonly TabInfo[] = tabs,
+  ) => {
     act(() => {
       root.render(
         <DragProbe
           harness={harness}
           tearing={tearing}
+          currentTabs={currentTabs}
           onReady={(drag) => {
             latest = drag;
           }}
@@ -348,6 +354,63 @@ suite('Tab drag remote cancellation and cleanup', () => {
             clientX: 40,
             clientY: 120,
             screenX: 40,
+            screenY: 120,
+          }),
+        );
+      });
+      assert.deepStrictEqual(actions, []);
+    } finally {
+      act(() => {
+        root.unmount();
+      });
+      dom.window.close();
+    }
+  });
+
+  test('clears dragged state and does not tear off a closed tab mid-drag, and ignores a second pointer while dragging', async () => {
+    const { dom, root, actions, drag, setTearing } = await mountDrag();
+    try {
+      act(() => {
+        drag()
+          .pressing('1')
+          .onPointerDown?.(pointerEvent({ pointerId: 7 }));
+      });
+      act(() => {
+        drag()
+          .pressing('2')
+          .onPointerDown?.(pointerEvent({ pointerId: 9 }));
+      });
+      act(() => {
+        drag().dragging.onPointerMove(
+          pointerEvent({
+            pointerId: 7,
+            clientX: 25,
+            clientY: 10,
+            screenX: 25,
+            screenY: 10,
+          }),
+        );
+      });
+      assert.strictEqual(drag().dragged, '1');
+
+      setTearing(
+        {
+          tear: () => actions.push('tear'),
+          to: () => actions.push('to'),
+          drop: () => actions.push('drop'),
+          cancel: () => actions.push('cancel'),
+        },
+        [{ id: '2', tool: 'git', name: 'two' }],
+      );
+      assert.strictEqual(drag().dragged, undefined);
+
+      act(() => {
+        drag().dragging.onPointerMove(
+          pointerEvent({
+            pointerId: 7,
+            clientX: 30,
+            clientY: 120,
+            screenX: 30,
             screenY: 120,
           }),
         );

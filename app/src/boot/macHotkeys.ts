@@ -242,7 +242,7 @@ export function macHotkeyHub(
   const bindings = bindingsFor(native);
   const listeners = new Map<number, () => void>();
   const registeredRefs = new Map<number, unknown>();
-  const openSlots = new Set<number>();
+  const openSlots = new Map<number, () => void>();
   let handlerRef: unknown;
   let callbackToken: bigint | undefined;
   let nextSlot = 0;
@@ -328,8 +328,10 @@ export function macHotkeyHub(
   return {
     slot: (): GlobalHotkey => {
       const slotId = ++nextSlot;
-      openSlots.add(slotId);
       let closed = false;
+      openSlots.set(slotId, () => {
+        closed = true;
+      });
       return {
         bind: (shortcut, onPress) => {
           unbindSlot(slotId);
@@ -416,6 +418,9 @@ export function macHotkeyHub(
       };
     },
     close: () => {
+      for (const markClosed of openSlots.values()) {
+        markClosed();
+      }
       openSlots.clear();
       closeAll();
     },

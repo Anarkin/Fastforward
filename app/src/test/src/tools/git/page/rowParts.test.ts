@@ -69,4 +69,26 @@ suite('Parts of a row of the files', () => {
       undefined,
     );
   });
+
+  test('normalizes Windows backslash lookup keys for nested POSIX git paths', () => {
+    const known = knownWith(new Map(), [
+      {
+        path: 'C:\\repo\\src\\.config',
+        parts: [folder, folder, folder, { ...folder, hidden: true }],
+      },
+    ]);
+    const merged = rowParts('src/.config', false, 'C:\\repo', {
+      known,
+      fileColors: noFileColors,
+      dotHides: false,
+    });
+    assert.deepStrictEqual(
+      merged.parts.map(({ name, hidden }) => [name, hidden]),
+      [
+        ['src', false],
+        ['.config', true],
+      ],
+    );
+    assert.strictEqual(merged.unknown, undefined);
+  });
 });

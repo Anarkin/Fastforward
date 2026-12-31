@@ -38,10 +38,12 @@ const fits = (client: number, { around, cell, scale, least, grain }: Axis) => {
   );
 };
 
-const reachOf = ({ cell, scale }: Axis) => Math.ceil(2 * cell * scale) + 4;
+const reachOf = ({ cell, scale, grain }: Axis) =>
+  Math.ceil(4 * cell * Math.max(1, scale)) + 4 * grain;
 
 function fittedUp(length: number, axis: Axis): number {
-  const from = Math.max(length, axis.least);
+  const floor = axis.around + axis.cell - Math.ceil(axis.scale);
+  const from = Math.max(length, axis.least, floor);
   for (let client = from; client <= from + reachOf(axis); client++) {
     if (fits(client, axis)) {
       return client;

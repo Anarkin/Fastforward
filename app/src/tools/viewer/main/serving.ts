@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import type { Tab } from '../../../shell/main/toolContract';
 import { imageType, maxImageSize } from '../../../lib/shared/images';
 import { fileResponse } from '../../../lib/main/fileRanges';
+import { readWithinLimit } from '../../../lib/main/fileBlocks';
 import { viewedFileOf } from '../shared/files';
 import { isPdf, pdfType } from '../shared/pdf';
 import { videoType } from '../shared/videos';
@@ -146,15 +147,11 @@ export class Serving {
       }
     }
     try {
-      const stats = await fs.promises.stat(source);
-      if (!stats.isFile()) {
-        return notFound();
-      }
-      if (stats.size > maxImageSize) {
+      const read = await readWithinLimit(source, maxImageSize);
+      if (read.tooLarge !== undefined) {
         return new Response(null, { status: 413 });
       }
-      const body = await fs.promises.readFile(source);
-      return new Response(new Uint8Array(body), {
+      return new Response(new Uint8Array(read.bytes), {
         headers: { 'content-type': type, 'cache-control': 'no-store' },
       });
     } catch {

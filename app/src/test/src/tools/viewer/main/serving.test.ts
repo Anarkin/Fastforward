@@ -295,4 +295,30 @@ suite('Viewer tool serving the files of a tab', () => {
     );
     assert.strictEqual(servedUntracked.status, 404);
   });
+
+  test('opens a viewed file once with O_NONBLOCK and rejects directories', async () => {
+    const plain = path.join(opened, 'plain.txt');
+    fs.writeFileSync(plain, 'hello');
+    const flagsSeen: (string | number | undefined)[] = [];
+    const realOpen = fs.promises.open;
+    Reflect.set(
+      fs.promises,
+      'open',
+      async (target: fs.PathLike, flags?: string | number, mode?: fs.Mode) => {
+        flagsSeen.push(flags);
+        return realOpen(target, flags, mode);
+      },
+    );
+    try {
+      const { tool, page } = viewer();
+      await tool.show(page, { id: '3', tool: 'viewer', root: plain });
+      assert.deepStrictEqual(flagsSeen, [
+        fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK ?? 0),
+      ]);
+      await tool.show(page, { id: '4', tool: 'viewer', root: opened });
+      assert.ok(page.of('viewing').at(-1)?.error !== undefined);
+    } finally {
+      Reflect.set(fs.promises, 'open', realOpen);
+    }
+  });
 });

@@ -11,6 +11,7 @@ export function keptBounds(
   made: Bounds,
 ): {
   readonly moved: () => void;
+  readonly resize: () => boolean;
   readonly resized: () => void;
   readonly bounds: () => Bounds;
 } {
@@ -23,6 +24,17 @@ export function keptBounds(
         Math.abs(moved.height - bounds.height) <= scaledGrowth
           ? { ...bounds, x: moved.x, y: moved.y }
           : moved;
+    },
+    resize: () => {
+      const next = window.getNormalBounds();
+      if (
+        Math.abs(next.width - bounds.width) <= scaledGrowth &&
+        Math.abs(next.height - bounds.height) <= scaledGrowth
+      ) {
+        return false;
+      }
+      bounds = next;
+      return true;
     },
     resized: () => {
       bounds = window.getNormalBounds();

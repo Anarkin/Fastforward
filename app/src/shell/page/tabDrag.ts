@@ -235,12 +235,15 @@ export function useTabDrag(
   };
 
   const follow = (pressed: Press, row: HTMLElement, x: number) => {
-    const dragged = elements.current.get(pressed.id);
-    if (!dragged || pressed.start === undefined) {
+    if (pressed.start === undefined) {
       return;
     }
     if (!sameTabs(pressed.order)) {
       finish(pressed, false);
+      return;
+    }
+    const dragged = elements.current.get(pressed.id);
+    if (!dragged) {
       return;
     }
     const from = pressed.order.indexOf(pressed.id);
@@ -314,6 +317,7 @@ export function useTabDrag(
       ? {
           onPointerDown: (event: React.PointerEvent<HTMLElement>) => {
             if (
+              press.current !== undefined ||
               !clicked(shellKeymap.moveTab, event) ||
               (event.target instanceof Element &&
                 event.target.closest('.tab-close'))
@@ -365,7 +369,10 @@ export function useTabDrag(
         ) {
           return;
         }
-        if (tabs.length < 2 && tearing === undefined) {
+        if (
+          !sameTabs(pressed.order) ||
+          (tabs.length < 2 && tearing === undefined)
+        ) {
           press.current = undefined;
           return;
         }
@@ -375,6 +382,10 @@ export function useTabDrag(
           return;
         }
         start(pressed, row);
+      }
+      if (!sameTabs(pressed.order)) {
+        finish(pressed, false);
+        return;
       }
       if (
         tearing !== undefined &&
@@ -412,7 +423,7 @@ export function useTabDrag(
   return {
     shown,
     elements,
-    dragged: drag?.id,
+    dragged: drag && sameTabs(drag.order) ? drag.id : undefined,
     pressing,
     dragging,
     element: (id: string) => (element: HTMLElement | null) => {

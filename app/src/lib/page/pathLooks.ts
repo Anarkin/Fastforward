@@ -210,7 +210,7 @@ export function usePathParts(
     source.fileColors,
     source.fileColors,
   );
-  const whole = joinedPath(root, path);
+  const whole = wholePath(root, path);
   const wanted = looks === undefined && isWhole(whole) ? whole : undefined;
   const known = useSyncExternalStore(
     source.subscribe,

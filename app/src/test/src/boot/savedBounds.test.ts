@@ -43,4 +43,15 @@ suite('Kept bounds', () => {
     kept.moved();
     assert.deepStrictEqual(kept.bounds(), snapped);
   });
+
+  test('updates kept bounds on programmatic resize when size changes beyond scaled growth, while ignoring small DPI drift', () => {
+    const made = { x: 100, y: 80, width: 1400, height: 900 };
+    let normal = { x: 100, y: 80, width: 1406, height: 905 };
+    const kept = keptBounds({ getNormalBounds: () => normal }, made);
+    assert.strictEqual(kept.resize(), false);
+    assert.deepStrictEqual(kept.bounds(), made);
+    normal = { x: 100, y: 80, width: 1280, height: 720 };
+    assert.strictEqual(kept.resize(), true);
+    assert.deepStrictEqual(kept.bounds(), normal);
+  });
 });

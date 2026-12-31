@@ -74,8 +74,12 @@ export class OpenWithQueue {
   }
 
   openWith(page: Page): Promise<void> {
-    this.shown = undefined;
-    return this.inTurn(() => this.showNext(page, false));
+    return this.inTurn(() => {
+      if (this.shown?.on === page) {
+        this.shown = undefined;
+      }
+      return this.showNext(page, false);
+    });
   }
 
   private inTurn(asking: () => Promise<void>): Promise<void> {
@@ -89,7 +93,7 @@ export class OpenWithQueue {
       this.shown = undefined;
     }
     if (this.shown !== undefined) {
-      if (again) {
+      if (again && this.shown.on === page) {
         const { path, facts } = this.shown;
         page.post({ type: 'openWith', path, facts });
       }

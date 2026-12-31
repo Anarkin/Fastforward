@@ -8,6 +8,7 @@ import { recordingLog, failOnErrorsLogged } from '../../../helpers/stub';
 import { closeViews, withView, type OpenView } from '../../../helpers/harness';
 import { noticesOf } from './shellFixtures';
 import { FakeHost } from '../../../helpers/fakeHost';
+import { FakePage } from '../../../helpers/fakePage';
 import { removeFolder, tempFolder } from '../../../helpers/tempFolders';
 
 const knowing = (folders: readonly string[], files: readonly string[]) => {
@@ -252,5 +253,56 @@ suite('Opening a path with what the menu of its path offers', () => {
       undefined,
       noGit,
     );
+  });
+
+  test('does not duplicate an active openWith prompt onto another live window or allow another window to clear it', async () => {
+    const first = tempFolder('first');
+    const second = tempFolder('second');
+    const host = knowing([first, second], []);
+    try {
+      await withView(
+        log,
+        [],
+        async (view) => {
+          await view.connection.receive({ type: 'newWindow' });
+          const openedWindow = host.opened
+            .map((entry) => /^open window (\S+)/.exec(entry)?.[1])
+            .find((id): id is string => id !== undefined);
+          assert.ok(openedWindow);
+          const otherPage = new FakePage();
+          const otherConn = view.shell.connect(openedWindow, (m) =>
+            otherPage.receive(m),
+          );
+          try {
+            await view.shell.openPaths([first]);
+            await view.shell.openPaths([second]);
+            assert.deepStrictEqual(shownWith(view.page), [first, 'folder']);
+
+            otherPage.clear();
+            await otherConn.receive({ type: 'ready' });
+            assert.strictEqual(otherPage.last('openWith'), undefined);
+
+            await otherConn.receive({ type: 'openWith' });
+            assert.strictEqual(otherPage.last('openWith'), undefined);
+
+            view.page.clear();
+            await view.connection.receive({ type: 'ready' });
+            assert.deepStrictEqual(shownWith(view.page), [first, 'folder']);
+
+            view.page.clear();
+            await view.connection.receive({ type: 'openWith' });
+            assert.deepStrictEqual(shownWith(view.page), [second, 'folder']);
+          } finally {
+            otherConn.dispose();
+          }
+        },
+        true,
+        host,
+        noGit,
+      );
+    } finally {
+      removeFolder(first);
+      removeFolder(second);
+    }
   });
 });

@@ -194,4 +194,41 @@ suite('Fitting the window to the cells of the terminal', () => {
       [0, 0, 0, 0],
     );
   });
+
+  test('spans 175% DPI unreachable-residue gaps when fitting down or near a constrained minimum', () => {
+    const scaled = {
+      cell: { width: 30, height: 30 },
+      around: { width: 50, height: 50 },
+      scale: 1.75,
+    };
+    const down = fittedSize(
+      { width: 348, height: 348 },
+      scaled,
+      undefined,
+      1,
+      'down',
+    );
+    assert.strictEqual(down.width, 228);
+    assert.strictEqual(screenAt(down.width, 50, 1.75) % 30, 0);
+
+    const constrained = fittedSize(
+      { width: 229, height: 229 },
+      scaled,
+      { width: 229, height: 229 },
+      1,
+      'down',
+    );
+    assert.strictEqual(constrained.width, 349);
+    assert.strictEqual(screenAt(constrained.width, 50, 1.75) % 30, 0);
+  });
+
+  test('snaps up to at least one cell when length and least are far below around plus cell', () => {
+    const small = {
+      cell: { width: 18, height: 18 },
+      around: { width: 100, height: 100 },
+      scale: 1,
+    };
+    const fitted = fittedSize({ width: 40, height: 40 }, small);
+    assert.deepStrictEqual(fitted, { width: 118, height: 118 });
+  });
 });
