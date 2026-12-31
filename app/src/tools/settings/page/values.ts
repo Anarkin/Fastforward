@@ -124,6 +124,28 @@ export const colorsIn = (
 export const deepField = (value: unknown, keys: readonly string[]): unknown =>
   keys.reduce(fieldOf, value);
 
+export function valueAtField(
+  root: unknown,
+  settingPath: string,
+  field: string,
+): unknown {
+  if (field === settingPath) {
+    return root;
+  }
+  const rest = field.startsWith(settingPath)
+    ? field.slice(settingPath.length)
+    : '';
+  let current: unknown = root;
+  for (const [, index, key] of rest.matchAll(/\[(\d+)\]|\.([^.[\]]+)/g)) {
+    if (index !== undefined) {
+      current = isUnknownArray(current) ? current[Number(index)] : undefined;
+    } else if (key !== undefined) {
+      current = isRecord(current) ? current[key] : undefined;
+    }
+  }
+  return current;
+}
+
 export function withDeepField(
   shape: Shape | undefined,
   value: unknown,

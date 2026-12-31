@@ -29,6 +29,7 @@ import {
   summaryOf,
   textOf,
   typedValue,
+  valueAtField,
   withBlank,
   withDeepField,
   withItem,
@@ -357,13 +358,37 @@ function ListEditor({
 }: EditorProps<ListShape>) {
   const locked = useLocked();
   const expanded = useSettings((state) => shownView(state).expanded);
+  const settingPath = field.replace(/\[.*$/s, '');
+  const savedCount = useSettings((state) => {
+    const draft = shownView(state).drafts[settingPath];
+    if (
+      draft === undefined ||
+      draft.refused !== undefined ||
+      state.sent.has(settingPath)
+    ) {
+      return undefined;
+    }
+    const saved = state.listed?.settings.find(
+      (each) => each.path === settingPath,
+    )?.value;
+    const savedList = valueAtField(saved, settingPath, field);
+    return Array.isArray(savedList) ? savedList.length : 0;
+  });
   const { expand, updateView, want } = useSettingsActions();
   const items = itemsOf(value);
   const fixed = shape.length !== undefined;
   const { item } = shape;
   const remove = (index: number) => {
     updateView({ expanded: withoutExpanded(expanded, field, index) });
-    onChange(withoutItem(value, index));
+    const next = withoutItem(value, index);
+    if (
+      items[index] === null ||
+      (savedCount !== undefined && index >= savedCount)
+    ) {
+      onDraft(next);
+      return;
+    }
+    onChange(next);
   };
   const add = () => {
     const added = `${field}[${items.length}]`;

@@ -437,5 +437,112 @@ suite(
         }
       });
     });
+
+    test('removing an unsaved blank placeholder or unsaved pending record updates the draft without committing to main or wiping sibling blanks', async () => {
+      await withDom(async (_dom, container) => {
+        const { createRoot } = await import('react-dom/client');
+        const shell = createShellStore(noop, {
+          textView: defaultSettings().text,
+          scrolling: { wheelRows: 10, smooth: false, smoothSnap: false },
+        });
+        const posted: unknown[] = [];
+        let emit: ((message: SettingsToWebview) => void) | undefined;
+        const root = createRoot(container);
+        try {
+          await act(async () => {
+            root.render(
+              <ShellStore.Provider value={shell}>
+                <SettingsTool
+                  active
+                  post={(message) => posted.push(message)}
+                  listen={(handler) => {
+                    emit = handler;
+                    return noop;
+                  }}
+                />
+              </ShellStore.Provider>,
+            );
+          });
+          assert.ok(emit);
+          const send = emit;
+          await act(async () => {
+            send({ type: 'show', tab: '1' });
+            send({
+              type: 'listed',
+              settings: [
+                editorFilesSetting([{ extensions: ['.sh'], endOfLine: 'lf' }]),
+                bookmarksSetting(['/a']),
+              ],
+              problems: [],
+              changeable: true,
+            });
+          });
+          posted.length = 0;
+
+          const addFile = container.querySelector<HTMLButtonElement>(
+            '[data-focus-name="tools.editor.files.add"]',
+          );
+          assert.ok(addFile);
+          await act(async () => {
+            addFile.click();
+          });
+          const addExt = container.querySelector<HTMLButtonElement>(
+            '[data-focus-name="tools.editor.files[1].extensions.add"]',
+          );
+          assert.ok(addExt);
+          await act(async () => {
+            addExt.click();
+          });
+          const removeExt = container.querySelector<HTMLButtonElement>(
+            '[data-setting="tools.editor.files"] .setting-record:nth-child(2) .setting-item button',
+          );
+          assert.ok(removeExt);
+          await act(async () => {
+            removeExt.click();
+          });
+          assert.deepStrictEqual(posted, []);
+
+          const removeRecord = container.querySelector<HTMLButtonElement>(
+            '[data-setting="tools.editor.files"] .setting-record:nth-child(2) > .setting-record-title > .nav-button',
+          );
+          assert.ok(removeRecord);
+          await act(async () => {
+            removeRecord.click();
+          });
+          assert.deepStrictEqual(posted, []);
+          assert.strictEqual(
+            container.querySelectorAll(
+              '[data-setting="tools.editor.files"] .setting-record',
+            ).length,
+            1,
+          );
+
+          const addBookmark = container.querySelector<HTMLButtonElement>(
+            '[data-focus-name="tools.commander.bookmarks.add"]',
+          );
+          assert.ok(addBookmark);
+          await act(async () => {
+            addBookmark.click();
+          });
+          await act(async () => {
+            addBookmark.click();
+          });
+          const bookmarkItems = () =>
+            container.querySelectorAll(
+              '[data-setting="tools.commander.bookmarks"] .setting-item',
+            );
+          assert.strictEqual(bookmarkItems().length, 3);
+          const removeThird = bookmarkItems()[2]?.querySelector('button');
+          assert.ok(removeThird);
+          await act(async () => {
+            removeThird.click();
+          });
+          assert.strictEqual(bookmarkItems().length, 2);
+          assert.deepStrictEqual(posted, []);
+        } finally {
+          await act(async () => root.unmount());
+        }
+      });
+    });
   },
 );

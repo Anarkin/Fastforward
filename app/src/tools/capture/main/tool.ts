@@ -157,6 +157,9 @@ export class CaptureTool implements BackgroundTool {
     if (!this.started || this.stopped) {
       return;
     }
+    if (!this.access.settings().enabled) {
+      this.sessionSeq += 1;
+    }
     this.access.onReloadSettings?.();
     void this.syncShortcut(reloading);
   }
@@ -169,6 +172,7 @@ export class CaptureTool implements BackgroundTool {
   }
 
   closeActive(): void {
+    this.sessionSeq += 1;
     const current = this.active;
     if (current === undefined) {
       return;
@@ -223,7 +227,7 @@ export class CaptureTool implements BackgroundTool {
       this.closeActive();
       return;
     }
-    if (this.opening) {
+    if (this.opening || !this.access.settings().enabled) {
       return;
     }
     this.opening = true;
@@ -252,7 +256,12 @@ export class CaptureTool implements BackgroundTool {
           }
         },
       });
-      if (this.stopped || this.leaving) {
+      if (
+        this.stopped ||
+        this.leaving ||
+        this.sessionSeq !== id ||
+        !this.access.settings().enabled
+      ) {
         opened.overlay.close();
         return;
       }
@@ -414,6 +423,7 @@ export class CaptureTool implements BackgroundTool {
     if (
       this.stopped ||
       this.leaving ||
+      !this.access.settings().enabled ||
       current?.id !== id ||
       current.kind !== 'selecting'
     ) {
@@ -589,6 +599,7 @@ export class CaptureTool implements BackgroundTool {
   }
 
   private shortcutGone(): void {
+    this.sessionSeq += 1;
     if (this.active?.kind === 'recording') {
       this.stopRecording(this.active);
     } else if (this.active?.kind === 'selecting') {

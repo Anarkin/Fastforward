@@ -127,7 +127,7 @@ export class SettingsTool implements Tool {
         await this.change(page, message.path, message.value);
         return;
       case 'reset':
-        await this.reset(message.path);
+        await this.reset(page, message.path);
         return;
       case 'typing':
         this.access.typing();
@@ -206,17 +206,25 @@ export class SettingsTool implements Tool {
     return saving;
   }
 
-  private reset(path: string): Promise<void> {
-    return this.apply(
-      this.access.userSettings
-        .known()
-        .filter(
-          ({ keys, value, usual, problems }) =>
-            pathOf(keys) === path &&
-            (problems.length > 0 || !sameJson(value, usual)),
-        )
-        .map(({ keys, usual }) => ({ keys, value: usual })),
-    ).saving;
+  private reset(page: Page, path: string): Promise<void> {
+    const known = this.access.userSettings
+      .known()
+      .find(({ keys }) => pathOf(keys) === path);
+    if (known === undefined) {
+      return Promise.resolve();
+    }
+    if (known.problems.length === 0 && sameJson(known.value, known.usual)) {
+      if (this.access.userSettings.changeable) {
+        this.post(page, path);
+      } else {
+        this.postAll();
+      }
+      return Promise.resolve();
+    }
+    return this.apply([{ keys: known.keys, value: known.usual }], {
+      page,
+      path,
+    }).saving;
   }
 
   private apply(

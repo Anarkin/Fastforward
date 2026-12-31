@@ -325,6 +325,11 @@ suite('Settings store', () => {
       refused: ['still too wide'],
     });
     state().reset('cursor.width');
+    state().receive({
+      ...listed(width(2), bookmarks(['/y', '/b', '/unrelated'])),
+      applied: 'cursor.width',
+    });
+    state().receive(listed(width(4), bookmarks(['/y', '/b', '/unrelated'])));
 
     state().change(path, ['/p', '/q']);
     state().change(path, ['/p']);
@@ -427,5 +432,64 @@ suite('Settings store', () => {
     state().change('cursor.width', 88);
     state().receive({ type: 'closed', tab: '1' });
     assert.strictEqual(state().sent.size, 0);
+  });
+
+  test('tracks in-flight resets so subsequent refused changes and typing are not dropped when reset lands', () => {
+    const { state, view } = opened([width(4), bookmarks([])]);
+    state().reset('cursor.width');
+    state().change('cursor.width', 99);
+    state().receive({
+      ...listed(width(2), bookmarks([])),
+      applied: 'cursor.width',
+    });
+    assert.deepStrictEqual(view().drafts['cursor.width'], {
+      value: 99,
+      from: 2,
+    });
+    state().receive({
+      type: 'refused',
+      path: 'cursor.width',
+      problems: ['too wide'],
+    });
+    assert.deepStrictEqual(view().drafts['cursor.width'], {
+      value: 99,
+      from: 2,
+      refused: ['too wide'],
+    });
+
+    const typing = opened([width(4), bookmarks([])]);
+    typing.state().reset('cursor.width');
+    typing.state().type('cursor.width', '7');
+    typing.state().receive({
+      ...listed(width(2), bookmarks([])),
+      applied: 'cursor.width',
+    });
+    assert.deepStrictEqual(typing.view().typed, {
+      field: 'cursor.width',
+      text: '7',
+      from: 2,
+    });
+  });
+
+  test('drops a local draft when draft() reverts back to the saved setting value, even when the setting has schema problems, while change() still posts', () => {
+    const { state, view } = opened([bookmarks(['/a'])]);
+    const path = 'tools.commander.bookmarks';
+    state().draft(path, ['/a', null]);
+    assert.deepStrictEqual(view().drafts[path]?.value, ['/a', null]);
+    state().draft(path, ['/a']);
+    assert.strictEqual(view().drafts[path], undefined);
+
+    const broken = opened([
+      { ...bookmarks(['/a']), problems: ['invalid item'] },
+    ]);
+    broken.state().draft(path, ['/a', null]);
+    assert.deepStrictEqual(broken.view().drafts[path]?.value, ['/a', null]);
+    broken.state().draft(path, ['/a']);
+    assert.strictEqual(broken.view().drafts[path], undefined);
+
+    broken.state().change(path, ['/a']);
+    assert.deepStrictEqual(broken.posted, [
+      { type: 'change', path, value: ['/a'] },
+    ]);
   });
 });

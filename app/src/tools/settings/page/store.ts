@@ -312,12 +312,42 @@ export function createSettingsStore(
       },
       draft: (path, next) => {
         const value = json().decode(plain(next));
-        if (value !== undefined) {
-          keepDraft(path, value);
+        const setting = settingOf(path);
+        if (value === undefined || setting === undefined) {
+          return;
         }
+        if (same(value, plain(setting.value)) && !get().sent.has(path)) {
+          dropDraft(path);
+          return;
+        }
+        keepDraft(path, value);
       },
       reset: (path) => {
         dropDraft(path);
+        const setting = settingOf(path);
+        const from = json().decode(plain(setting?.value));
+        const usual = json().decode(plain(setting?.usual));
+        const queued = get().sent.has(path);
+        if (
+          setting === undefined ||
+          from === undefined ||
+          usual === undefined ||
+          (!queued && setting.problems === undefined && same(from, usual))
+        ) {
+          return;
+        }
+        set((state) => {
+          const nextSent = new Map(state.sent);
+          nextSent.set(path, [
+            ...(nextSent.get(path) ?? []),
+            {
+              value: usual,
+              from,
+              hadProblems: setting.problems !== undefined,
+            },
+          ]);
+          return { sent: nextSent };
+        });
         post({ type: 'reset', path });
       },
       type: (field, text) => {

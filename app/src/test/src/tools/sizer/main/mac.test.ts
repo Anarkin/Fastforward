@@ -509,4 +509,128 @@ suite('macSizerPlatform', () => {
     );
     assert.deepStrictEqual(events, []);
   });
+
+  test('releases AXUIElementRef when activeWindow throws and when close() is called directly during an idle resize watch', async () => {
+    const structs = new Set<string>();
+    const sysRef = { kind: 'sys' };
+    const appRef = { kind: 'app' };
+    const winRef = { kind: 'win' };
+    const released: unknown[] = [];
+    let failDisplay = true;
+
+    const native: MacSizerKoffi = {
+      type: (name) => {
+        if (structs.has(name)) {
+          return name;
+        }
+        throw new Error('missing');
+      },
+      struct: (name) => {
+        structs.add(name);
+        return name;
+      },
+      load: () => ({
+        func: (signature) => {
+          const name = /\b(\w+)\(/.exec(signature)?.[1] ?? '';
+          switch (name) {
+            case 'AXUIElementCreateSystemWide':
+              return asyncNative(() => sysRef);
+            case 'CFStringCreateWithCString':
+              return asyncNative((_alloc, str) => ({ kind: 'attr', str }));
+            case 'AXUIElementCopyAttributeValue':
+              return asyncNative((el, attr, out) => {
+                if (!Array.isArray(out)) {
+                  return -1;
+                }
+                const attrName = attrNameOf(attr);
+                if (el === sysRef && attrName === 'AXFocusedApplication') {
+                  out[0] = appRef;
+                  return 0;
+                }
+                if (el === appRef && attrName === 'AXFocusedWindow') {
+                  out[0] = winRef;
+                  return 0;
+                }
+                if (el === winRef && attrName === 'AXPosition') {
+                  out[0] = { kind: 'pos', x: 100, y: 100 };
+                  return 0;
+                }
+                if (el === winRef && attrName === 'AXSize') {
+                  out[0] = { kind: 'size', width: 900, height: 600 };
+                  return 0;
+                }
+                return -25212;
+              });
+            case 'AXUIElementGetPid':
+              return asyncNative((_el, pidOut) => {
+                if (pidOut instanceof Int32Array) {
+                  pidOut[0] = 321;
+                }
+                return 0;
+              });
+            case 'AXValueGetValue':
+              return asyncNative((val, type, out) => {
+                if (!isRecord(val) || !isRecord(out)) {
+                  return 0;
+                }
+                if (type === 1) {
+                  Reflect.set(out, 'x', numField(val, 'x'));
+                  Reflect.set(out, 'y', numField(val, 'y'));
+                } else {
+                  Reflect.set(out, 'width', numField(val, 'width'));
+                  Reflect.set(out, 'height', numField(val, 'height'));
+                }
+                return 1;
+              });
+            case 'CFRelease':
+              return asyncNative((cf) => {
+                released.push(cf);
+              });
+            case 'CGEventSourceButtonState':
+              return asyncNative(() => 1);
+            default:
+              return asyncNative(() => 0);
+          }
+        },
+      }),
+    };
+
+    const scheduled: (() => void)[] = [];
+    let cancelled = 0;
+    const platform = macSizerPlatform({
+      displayForBox: () => {
+        if (failDisplay) {
+          throw new Error('display gone');
+        }
+        return {
+          workArea: { left: 0, top: 25, width: 1512, height: 957 },
+          scaleFactor: 2,
+        };
+      },
+      hasPermission: () => true,
+      requestPermission: () => true,
+      native,
+      timer: (fn) => {
+        scheduled.push(fn);
+        return () => {
+          cancelled += 1;
+        };
+      },
+    });
+
+    await assert.rejects(() => platform.activeWindow(), /display gone/);
+    assert.strictEqual(released.includes(winRef), true);
+
+    released.length = 0;
+    failDisplay = false;
+    platform.startResizeWatch(() => undefined);
+    scheduled.shift()?.();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.strictEqual(released.includes(winRef), false);
+
+    platform.close();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.strictEqual(released.includes(winRef), true);
+    assert.ok(cancelled >= 1);
+  });
 });

@@ -323,4 +323,23 @@ suite('Settings tool', () => {
       removeFolder(folder);
     }
   });
+
+  test('tags listed replies with applied when resetting a changed or already-usual setting', async () => {
+    const { tool, user } = settingsTool();
+    const page = new SettingsPage();
+    await user.change([{ keys: ['cursor', 'width'], value: 6 }]).saving;
+    await tool.show(page, tab);
+    page.messages.length = 0;
+
+    await tool.receive(page, { type: 'reset', path: 'cursor.width' });
+    const afterChanged = page.messages.find((each) => each.type === 'listed');
+    assert.ok(afterChanged?.type === 'listed');
+    assert.strictEqual(afterChanged.applied, 'cursor.width');
+
+    page.messages.length = 0;
+    await tool.receive(page, { type: 'reset', path: 'cursor.width' });
+    const afterSame = page.messages.find((each) => each.type === 'listed');
+    assert.ok(afterSame?.type === 'listed');
+    assert.strictEqual(afterSame.applied, 'cursor.width');
+  });
 });

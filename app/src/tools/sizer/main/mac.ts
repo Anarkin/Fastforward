@@ -75,6 +75,7 @@ export function macSizerPlatform({
   const bindings = macSizerBindingsFor(native);
   const attrCache = new Map<string, unknown>();
   const retained = new Map<string, unknown>();
+  const watchStops = new Set<() => void>();
   let nextToken = 0;
   let closed = false;
   let activeOps = 0;
@@ -305,7 +306,6 @@ export function macSizerPlatform({
         size.width < 1 ||
         size.height < 1
       ) {
-        await release(winEl);
         return undefined;
       }
       const box: Box = {
@@ -315,11 +315,13 @@ export function macSizerPlatform({
         height: Math.max(1, Math.round(size.height)),
       };
       if (isOwnOverlay?.(pid, box) === true) {
-        await release(winEl);
         return undefined;
       }
-      return { element: winEl, pid, box, title, fullScreen };
+      const owned = winEl;
+      winEl = undefined;
+      return { element: owned, pid, box, title, fullScreen };
     } finally {
+      await release(winEl);
       await release(appEl);
       await release(systemWide);
     }
@@ -400,34 +402,39 @@ export function macSizerPlatform({
           await release(focused.element);
           return undefined;
         }
-        const display = displayForBox(focused.box);
-        const metrics = metricsFromLogical(
-          { width: focused.box.width, height: focused.box.height },
-          display.scaleFactor,
-        );
-        const workAreaPhysical: Box = {
-          left: Math.round(display.workArea.left * display.scaleFactor),
-          top: Math.round(display.workArea.top * display.scaleFactor),
-          width: Math.max(
-            1,
-            Math.round(display.workArea.width * display.scaleFactor),
-          ),
-          height: Math.max(
-            1,
-            Math.round(display.workArea.height * display.scaleFactor),
-          ),
-        };
-        const id = storeRetained(focused.element);
-        return {
-          id,
-          title: focused.title,
-          physical: metrics.physical,
-          logical: metrics.logical,
-          scaleFactor: metrics.scaleFactor,
-          workAreaPhysical,
-          workAreaLogical: display.workArea,
-          ...(focused.fullScreen && { fullScreen: true }),
-        };
+        try {
+          const display = displayForBox(focused.box);
+          const metrics = metricsFromLogical(
+            { width: focused.box.width, height: focused.box.height },
+            display.scaleFactor,
+          );
+          const workAreaPhysical: Box = {
+            left: Math.round(display.workArea.left * display.scaleFactor),
+            top: Math.round(display.workArea.top * display.scaleFactor),
+            width: Math.max(
+              1,
+              Math.round(display.workArea.width * display.scaleFactor),
+            ),
+            height: Math.max(
+              1,
+              Math.round(display.workArea.height * display.scaleFactor),
+            ),
+          };
+          const id = storeRetained(focused.element);
+          return {
+            id,
+            title: focused.title,
+            physical: metrics.physical,
+            logical: metrics.logical,
+            scaleFactor: metrics.scaleFactor,
+            workAreaPhysical,
+            workAreaLogical: display.workArea,
+            ...(focused.fullScreen && { fullScreen: true }),
+          };
+        } catch (error) {
+          await release(focused.element);
+          throw error;
+        }
       });
     },
     focusWindow: async (id) => {
@@ -670,7 +677,8 @@ export function macSizerPlatform({
       };
 
       schedule(idlePollMs);
-      return () => {
+      const stop = () => {
+        watchStops.delete(stop);
         stopped = true;
         cancel?.();
         cancel = undefined;
@@ -678,9 +686,14 @@ export function macSizerPlatform({
           void clearDrag().catch(() => undefined);
         }
       };
+      watchStops.add(stop);
+      return stop;
     },
     close: () => {
       closed = true;
+      for (const stop of Array.from(watchStops)) {
+        stop();
+      }
       flushClosed();
     },
   };
