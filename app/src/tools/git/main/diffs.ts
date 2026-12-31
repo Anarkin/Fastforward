@@ -170,13 +170,7 @@ export class Diffs {
         all = workingTree.all?.files;
       } else {
         early = this.earlyPatch(context, hash, signal);
-        files = await commitFilesOf(
-          context.gitPath,
-          context.root,
-          hash,
-          tab.stashes.get(hash),
-          signal,
-        );
+        files = await this.commitFiles(context, hash, signal);
       }
     } catch (error) {
       early?.loading.abort();
@@ -778,6 +772,20 @@ export class Diffs {
       open.map(({ path: file, patch }) =>
         this.sendFileDiff(context, hash, file, 0, patch, shown.diff),
       ),
+    );
+  }
+
+  private commitFiles(
+    context: Context,
+    hash: string,
+    signal: AbortSignal,
+  ): Promise<FileChange[]> {
+    return commitFilesOf(
+      context.gitPath,
+      context.root,
+      hash,
+      context.tab.stashes.get(hash),
+      signal,
     );
   }
 }

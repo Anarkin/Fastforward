@@ -277,7 +277,7 @@ export class GitMessages {
       context !== undefined &&
       !session.disposed &&
       !context.tab.closed.signal.aborted &&
-      this.deps.tabStates.get(context.root) === context.tab;
+      this.deps.tabStates.get(activeRoot) === context.tab;
     if (!context || !liveContext()) {
       return;
     }
