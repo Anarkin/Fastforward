@@ -6,12 +6,62 @@ import { afterAll, beforeAll, suite, test } from 'vitest';
 import { closeOrKill, launchApp } from './appLaunch';
 import { diffLinesSeen } from './diffSeen';
 import { fileRow, filesSeen } from './fileRows';
+import { explained } from './filesStood';
 import { commitRow } from './commitRows';
 import { onceTwoFramesDrawn } from './waits';
 import { screenshotPixels } from './screenshotPixels';
 import { waitFor } from '../helpers/fixtures';
 import { tempRepository, type TempRepository } from '../helpers/repositories';
 import { removeFolder, tempFolder } from '../helpers/tempFolders';
+
+async function recordDragEvents(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const events: string[] = [];
+    Object.assign(window, { gitDragEvents: events });
+    for (const type of [
+      'pointerdown',
+      'pointermove',
+      'pointerup',
+      'pointercancel',
+      'gotpointercapture',
+      'lostpointercapture',
+      'blur',
+      'focus',
+      'keydown',
+    ]) {
+      window.addEventListener(
+        type,
+        (event) => {
+          const target =
+            event.target instanceof Element
+              ? (event.target.getAttribute('class') ?? '').slice(0, 24)
+              : event.target === window
+                ? 'window'
+                : event.target === document
+                  ? 'document'
+                  : 'other';
+          const detail =
+            event instanceof PointerEvent
+              ? `buttons=${event.buttons} btn=${event.button} id=${event.pointerId} at=${Math.round(event.clientX)},${Math.round(event.clientY)}`
+              : '';
+          if (events.length < 80) {
+            events.push(`${type} ${detail} target=${target}`.trim());
+          }
+        },
+        true,
+      );
+    }
+  });
+}
+
+async function markDragPhase(page: Page, phase: string): Promise<void> {
+  await page.evaluate((name) => {
+    const events: unknown = Reflect.get(window, 'gitDragEvents');
+    if (Array.isArray(events)) {
+      events.push(`-- ${name} --`);
+    }
+  }, phase);
+}
 
 async function dragBetween(
   page: Page,
@@ -26,10 +76,14 @@ async function dragBetween(
     await page.mouse.move(to.x, to.y, { steps: 8 });
     await onceTwoFramesDrawn(page);
     if (whileHovering !== undefined) {
+      await markDragPhase(page, 'beforeHover');
       await whileHovering();
+      await markDragPhase(page, 'afterHover');
     }
   } finally {
+    await markDragPhase(page, 'beforeUp');
     await page.mouse.up();
+    await markDragPhase(page, 'afterUp');
   }
 }
 
@@ -189,6 +243,7 @@ suite('Git multi-select, folder diffing, and drag-and-drop staging', () => {
   });
 
   test('drags single files, multi-selections, folders, and off-screen items between Unstaged and Staged', async () => {
+    await recordDragEvents(page);
     const stagedHeader = await fileRow(page, 'Staged', {
       kind: 'header',
     }).box();
@@ -241,13 +296,28 @@ suite('Git multi-select, folder diffing, and drag-and-drop staging', () => {
       sawBlueOutline,
       `expected visible focus-blue outline on all four edges of the Staged drop target, got: ${sampledPixels}`,
     );
-    await waitFor(
-      async () =>
-        (await filesSeen(page)).some(
-          (row) => row.key === 'staged:file:other.txt',
+    try {
+      await explained(
+        waitFor(
+          async () =>
+            (await filesSeen(page)).some(
+              (row) => row.key === 'staged:file:other.txt',
+            ),
+          'dragging other.txt to Staged',
         ),
-      'dragging other.txt to Staged',
-    );
+        page,
+      );
+    } catch (error) {
+      const events = await page.evaluate(() => {
+        const recorded: unknown = Reflect.get(window, 'gitDragEvents');
+        return Array.isArray(recorded) ? recorded : [];
+      });
+      const status = await repository.git('status', '--short');
+      throw new Error(
+        `${error instanceof Error ? error.message : String(error)}\ngit status: ${JSON.stringify(status)}\ndrag events: ${JSON.stringify(events)}`,
+        { cause: error },
+      );
+    }
 
     await fileRow(page, 'a.txt', { kind: 'file' }).click();
     await fileRow(page, 'b.txt', { kind: 'file' }).click({
