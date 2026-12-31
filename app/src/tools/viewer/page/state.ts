@@ -69,6 +69,7 @@ export interface ViewerActions {
   ) => Promise<PdfPlace | undefined>;
   readonly keepPdfPlace: (
     tab: string,
+    version: string,
     fingerprint: string,
     place: PdfPlace,
   ) => void;

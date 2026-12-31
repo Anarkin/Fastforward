@@ -107,6 +107,7 @@ export interface CellViewShown {
   readonly held: readonly ScreenRow[] | (() => readonly ScreenRow[]);
   readonly partial?: boolean;
   readonly unread?: boolean;
+  readonly contentVersion?: string | undefined;
   readonly kept?: KeptText | undefined;
   readonly warming?: Warming | undefined;
   readonly events: CellViewEvents;
@@ -200,6 +201,7 @@ export class CellView {
   private held: CellViewShown['held'] = noRows;
   private partial = false;
   private unread = false;
+  private contentVersion: string | undefined;
   private restored = false;
   private events: CellViewEvents | undefined;
   private shown: ShownRows | undefined;
@@ -394,6 +396,7 @@ export class CellView {
     held,
     partial = false,
     unread = false,
+    contentVersion,
     kept,
     warming,
     events,
@@ -409,7 +412,18 @@ export class CellView {
     this.partial = partial;
     this.unread = unread;
     this.events = events;
-    this.selecting.rowsChanged();
+    const versionChanged =
+      this.contentVersion !== undefined &&
+      contentVersion !== undefined &&
+      this.contentVersion !== contentVersion;
+    if (contentVersion !== undefined) {
+      this.contentVersion = contentVersion;
+    }
+    const hadSelection = this.selecting.selection !== undefined;
+    this.selecting.rowsChanged(versionChanged);
+    if (versionChanged && !hadSelection) {
+      this.restored = false;
+    }
     if (!this.restored) {
       const { settled, restored } = keptOnShow(
         kept,

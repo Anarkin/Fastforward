@@ -72,7 +72,22 @@ async function paned(
     readonly outside: HTMLInputElement;
     readonly founds: PdfFound[];
     readonly shownEvents: (ShownPdf | undefined)[];
-    readonly show: (size: number, query?: string, file?: string) => void;
+    readonly places: {
+      readonly tab: string;
+      readonly version: string | undefined;
+      readonly fingerprint: string;
+      readonly place: {
+        readonly page: number;
+        readonly left: number;
+        readonly top: number;
+      };
+    }[];
+    readonly show: (
+      size: number,
+      query?: string,
+      file?: string,
+      options?: { readonly tab?: string; readonly version?: string },
+    ) => void;
     readonly leave: () => void;
   }) => Promise<void>,
 ): Promise<void> {
@@ -97,6 +112,16 @@ async function paned(
     assert.ok(outside);
     const founds: PdfFound[] = [];
     const shownEvents: (ShownPdf | undefined)[] = [];
+    const places: {
+      readonly tab: string;
+      readonly version: string | undefined;
+      readonly fingerprint: string;
+      readonly place: {
+        readonly page: number;
+        readonly left: number;
+        readonly top: number;
+      };
+    }[] = [];
     const root = createRoot(main);
     let left = false;
     await check({
@@ -104,19 +129,31 @@ async function paned(
       outside,
       founds,
       shownEvents,
-      show: (size, query = '', file = 'book.pdf') =>
+      places,
+      show: (size, query = '', file = 'book.pdf', options = {}) =>
         act(() => {
+          const tab = options.tab ?? 'tab-1';
+          const version = options.version ?? `v-${size}`;
           root.render(
             <PdfPane
+              tab={tab}
+              version={version}
               file={file}
-              url={`viewed?file=${file}`}
+              url={`viewed?tab=${tab}&file=${file}&v=${version}`}
               size={size}
               query={query}
               options={{ ...plainSearch, wholeWord: true }}
               zoomOf={() => undefined}
               onZoom={noop}
               placeOf={() => Promise.resolve(undefined)}
-              onPlace={noop}
+              onPlace={(placedTab, placedVersion, fingerprint, place) =>
+                places.push({
+                  tab: placedTab,
+                  version: placedVersion,
+                  fingerprint,
+                  place,
+                })
+              }
               onFound={(found) => founds.push(found)}
               onShown={(pdf) => shownEvents.push(pdf)}
             />,
@@ -294,6 +331,28 @@ suite('PDF pane', () => {
       show(2, '', 'other.pdf');
       await waitFor(() => openings.length === 3, 'the other PDF');
       assert.strictEqual(await openings[2]?.events.placeOf('three'), undefined);
+    });
+  });
+
+  test('reports the departing tab and version when tellPlace flushes during a version or tab switch', async () => {
+    const place = { page: 9, left: 0, top: 120 };
+    await paned(async ({ show, places }) => {
+      show(10, '', 'book.pdf', { tab: 'tab-a', version: 'v1' });
+      await waitFor(() => openings.length === 1, 'v1 opened');
+      const firstEvents = openings[0]?.events;
+      await act(async () => {
+        openings[0]?.shown.resolve({
+          ...shownPdf,
+          tellPlace: () => firstEvents?.onPlace('fp-v1', place),
+        });
+        await Promise.resolve();
+      });
+
+      show(20, '', 'other.pdf', { tab: 'tab-b', version: 'v2' });
+      await waitFor(() => openings.length === 2, 'v2 opened');
+      assert.deepStrictEqual(places, [
+        { tab: 'tab-a', version: 'v1', fingerprint: 'fp-v1', place },
+      ]);
     });
   });
 });

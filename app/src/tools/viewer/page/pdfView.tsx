@@ -15,6 +15,8 @@ import { strings } from '../../../lib/shared/strings';
 import type { SearchOptions } from '../../../lib/shared/searchOptions';
 
 export function PdfPane({
+  tab,
+  version,
   file,
   url,
   size,
@@ -27,6 +29,8 @@ export function PdfPane({
   onFound,
   onShown,
 }: {
+  tab: string;
+  version: string | undefined;
   file: string;
   url: string;
   size: number;
@@ -35,7 +39,12 @@ export function PdfPane({
   zoomOf: () => PdfZoom | undefined;
   onZoom: (zoom: PdfZoom) => void;
   placeOf: (fingerprint: string) => Promise<PdfPlace | undefined>;
-  onPlace: (fingerprint: string, place: PdfPlace) => void;
+  onPlace: (
+    tab: string,
+    version: string | undefined,
+    fingerprint: string,
+    place: PdfPlace,
+  ) => void;
   onFound: (found: PdfFound) => void;
   onShown: (shown: ShownPdf | undefined) => void;
 }) {
@@ -52,10 +61,18 @@ export function PdfPane({
       (last?.file === file ? last.place : undefined)
     );
   });
-  const placeEvent = useEffectEvent((fingerprint: string, place: PdfPlace) => {
-    lastPlace.current = { file, place };
-    onPlace(fingerprint, place);
-  });
+  const placeEvent = useEffectEvent(
+    (
+      openedTab: string,
+      openedVersion: string | undefined,
+      openedFile: string,
+      fingerprint: string,
+      place: PdfPlace,
+    ) => {
+      lastPlace.current = { file: openedFile, place };
+      onPlace(openedTab, openedVersion, fingerprint, place);
+    },
+  );
   const zoomOfEvent = useEffectEvent(zoomOf);
   const zoomEvent = useEffectEvent(onZoom);
   const foundEvent = useEffectEvent(onFound);
@@ -67,12 +84,12 @@ export function PdfPane({
   const styles = useRef<HeldPdfStyles>(undefined);
 
   useLayoutEffect(() => {
-    const next = `${url}\0${size}`;
+    const next = `${tab}\0${version ?? ''}\0${file}\0${url}\0${size}`;
     if (openedKey.current !== undefined && openedKey.current !== next) {
       shown.current?.tellPlace();
     }
     openedKey.current = next;
-  }, [url, size]);
+  }, [tab, version, file, url, size]);
 
   useLayoutEffect(() => () => shown.current?.tellPlace(), []);
 
@@ -105,6 +122,9 @@ export function PdfPane({
       foundEvent({ current: 0, total: 0, done: false, settled: false });
     }
     setFailure(undefined);
+    const openedTab = tab;
+    const openedVersion = version;
+    const openedFile = file;
     const leaving = new AbortController();
     void Promise.all([import('./pdfDocument'), styles.current?.loaded]).then(
       ([{ showPdf, pdfFailure }]) => {
@@ -124,7 +144,14 @@ export function PdfPane({
           size,
           {
             placeOf: (fingerprint) => placeOfEvent(fingerprint),
-            onPlace: (fingerprint, place) => placeEvent(fingerprint, place),
+            onPlace: (fingerprint, place) =>
+              placeEvent(
+                openedTab,
+                openedVersion,
+                openedFile,
+                fingerprint,
+                place,
+              ),
             zoomOf: () => zoomOfEvent(),
             onZoom: (zoom) => zoomEvent(zoom),
             onFound: (found) => foundEvent(found),
@@ -153,7 +180,7 @@ export function PdfPane({
       shown.current = undefined;
       shownEvent(undefined);
     };
-  }, [url, size]);
+  }, [tab, version, file, url, size]);
 
   return (
     <div className="pdf-pane">

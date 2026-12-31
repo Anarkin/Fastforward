@@ -116,6 +116,7 @@ export class CellSelecting {
   }
 
   private select(selection: TextSelection | undefined): void {
+    this.whole = undefined;
     if (selection === undefined) {
       this.selection = undefined;
       this.kept = undefined;
@@ -142,6 +143,7 @@ export class CellSelecting {
   }
 
   restore(kept: KeptText | undefined): void {
+    this.whole = undefined;
     this.selection = kept?.selection;
     this.kept = kept;
     this.on.changed();
@@ -345,7 +347,7 @@ export class CellSelecting {
     }
   }
 
-  rowsChanged(): void {
+  rowsChanged(versionChanged = false): void {
     const { selection } = this;
     if (selection === undefined) {
       return;
@@ -353,8 +355,13 @@ export class CellSelecting {
     const held = this.on.held();
     const unread = this.on.unread?.() === true;
     const whole = !this.on.partial();
+    const unverified =
+      versionChanged &&
+      !unread &&
+      (this.whole !== undefined || !stillHeld(selection, held));
     if (
       (held.length === 0 && !unread) ||
+      unverified ||
       (whole && !stillHeld(selection, held)) ||
       (!this.dragging &&
         !unread &&
@@ -373,6 +380,8 @@ export class CellSelecting {
           this.selection = this.taken(next);
         }
       }
+    } else if (versionChanged && !unread && this.kept !== undefined) {
+      this.on.kept?.(this.kept);
     }
   }
 

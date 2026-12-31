@@ -27,15 +27,24 @@ interface CapturedCellRows {
 }
 
 const captured = vi.hoisted(
-  (): { latest?: CapturedCellRows | undefined } => ({}),
+  (): {
+    latest?: CapturedCellRows | undefined;
+    mounts: number;
+  } => ({ mounts: 0 }),
 );
 
-vi.mock('../../../../../components/viewer/page/cellRows', () => ({
-  CellRows: (props: CapturedCellRows) => {
-    captured.latest = props;
-    return null;
-  },
-}));
+vi.mock('../../../../../components/viewer/page/cellRows', async () => {
+  const { useEffect } = await import('react');
+  return {
+    CellRows: (props: CapturedCellRows) => {
+      captured.latest = props;
+      useEffect(() => {
+        captured.mounts += 1;
+      }, []);
+      return null;
+    },
+  };
+});
 
 vi.mock('../../../../../components/cells/page/cellFont', () => ({
   useCellFont: () => ({
@@ -56,6 +65,7 @@ async function withDom(
   run: (dom: JSDOM, host: HTMLElement) => Promise<void>,
 ): Promise<void> {
   captured.latest = undefined;
+  captured.mounts = 0;
   const dom = new JSDOM('<!doctype html><main></main>', {
     pretendToBeVisual: true,
   });
@@ -470,6 +480,122 @@ suite('Paged viewer body behaviors', () => {
           );
         });
         assert.deepStrictEqual(askedBytes, []);
+      } finally {
+        await act(async () => root.unmount());
+      }
+    });
+  });
+
+  test('remounts CellRows and resets occurrence highlights across tab switches and avoids NaN/Infinity readBytes in Bytes mode with zero probe width', async () => {
+    await withDom(async (_dom, host) => {
+      const { createRoot } = await import('react-dom/client');
+      const root = createRoot(host);
+      try {
+        const renderTab = (tab: string, text: string) =>
+          act(async () => {
+            root.render(
+              <PagedTextBody
+                encoding="utf-8"
+                language={undefined}
+                viewing={{ tab, size: text.length, version: 'v1' }}
+                place={() => 0}
+                onPlace={noop}
+                zoom={noZoom}
+                scrolling={defaultScrolling}
+                wordWrap={false}
+                showWhitespace={false}
+                highlightOccurrences={true}
+                allAsked={0}
+                sidewaysAcross={0}
+                keptLeft={0}
+                onSidewaysChange={noop}
+                keptRows={{
+                  encoding: 'utf-8',
+                  version: 'v1',
+                  rows: [{ start: 0, end: text.length, text }],
+                  top: { index: 0, from: 0 },
+                }}
+                keepRows={noop}
+                keptText={undefined}
+                keepText={noop}
+                keptColors={undefined}
+                keepColors={noop}
+                readWholeText={noReadWhole}
+                keptSelection={undefined}
+                onKeptSelection={noop}
+                post={noop}
+                listen={noListen}
+                copyWhole={noop}
+              />,
+            );
+          });
+
+        await renderTab('tab-1', 'foo bar foo');
+        assert.strictEqual(captured.mounts, 1);
+        const firstRow = captured.latest?.rows[0];
+        assert.ok(firstRow !== undefined);
+        await act(async () => {
+          captured.latest?.onSelected('foo');
+        });
+        assert.strictEqual(captured.latest?.marksOf(firstRow).length, 2);
+
+        await renderTab('tab-2', 'foo baz foo');
+        assert.strictEqual(captured.mounts, 2);
+        const secondRow = captured.latest?.rows[0];
+        assert.ok(secondRow !== undefined);
+        assert.strictEqual(captured.latest?.marksOf(secondRow).length, 0);
+
+        await renderTab('tab-1', 'foo bar foo');
+        assert.strictEqual(captured.mounts, 3);
+        const returnedRow = captured.latest?.rows[0];
+        assert.ok(returnedRow !== undefined);
+        assert.strictEqual(captured.latest?.marksOf(returnedRow).length, 0);
+
+        const asked: unknown[] = [];
+        await act(async () => {
+          root.render(
+            <PagedByteBody
+              layout="text"
+              viewing={{ tab: 'bytes-1', size: 1024, version: 'v1' }}
+              onPlace={noop}
+              zoom={noZoom}
+              scrolling={defaultScrolling}
+              showWhitespace={false}
+              highlightOccurrences={true}
+              allAsked={0}
+              topByte={0}
+              placeOf={() => 0}
+              setTopByte={noop}
+              keptLeft={0}
+              onSidewaysChange={noop}
+              bytes={undefined}
+              setBytes={noop}
+              selectionFor={() => undefined}
+              onSelectionChange={noop}
+              post={(message) => asked.push(message)}
+              listen={noListen}
+              copyWhole={noop}
+            />,
+          );
+        });
+        const readRequests = asked.filter(
+          (message): message is { start: number; length: number } =>
+            typeof message === 'object' &&
+            message !== null &&
+            'type' in message &&
+            message.type === 'readBytes',
+        );
+        assert.ok(readRequests.length > 0);
+        for (const req of readRequests) {
+          assert.ok(
+            Number.isSafeInteger(req.start) && req.start >= 0,
+            JSON.stringify(req),
+          );
+          assert.ok(
+            Number.isInteger(req.length) && req.length > 0,
+            JSON.stringify(req),
+          );
+        }
       } finally {
         await act(async () => root.unmount());
       }

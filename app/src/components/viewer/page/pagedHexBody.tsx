@@ -14,7 +14,7 @@ import { useCellFont } from '../../../components/cells/page/cellFont';
 import type { ScrollSettings } from '../../../lib/page/scrollSettings';
 import type { ZoomedFont } from '../../../lib/page/zoom';
 import { byteText } from '../shared/byteText';
-import type { ByteRange } from '../shared/protocol';
+import { maxBytesAsked, type ByteRange } from '../shared/protocol';
 import { rowsAboveMatch } from './pagedRows';
 import { RowRequests } from './rowRequests';
 import { byteMarks, hexLineMarks } from './markPieces';
@@ -116,6 +116,11 @@ export function PagedByteBody({
   const all = useMemo(() => wholeFile(size), [size]);
   const [screen, setScreen] = useState(1);
   const [columns, setColumns] = useState(minTextColumns);
+  const onColumns = useCallback((next: number) => {
+    if (Number.isFinite(next)) {
+      setColumns(next);
+    }
+  }, []);
   const body = layout === 'hex' ? 'hex' : 'bytes';
   const onLeft = useCallback(
     (left: number) => onSidewaysChange({ body, left, column: 0 }),
@@ -127,8 +132,17 @@ export function PagedByteBody({
       : undefined;
   const fresh = bytes?.version === version ? bytes : undefined;
   const rowBytes =
-    layout === 'hex' ? hexRowBytes : Math.max(minTextColumns, columns);
+    layout === 'hex'
+      ? hexRowBytes
+      : Math.min(
+          maxBytesAsked,
+          Math.max(
+            minTextColumns,
+            Number.isFinite(columns) ? Math.floor(columns) : minTextColumns,
+          ),
+        );
   const selectionBody = `${layout} ${rowBytes}`;
+  const cellKey = `${tab}:${selectionBody}`;
   const keptSelection = selectionFor(selectionBody);
   const onKeptSelection = useCallback(
     (kept: KeptText | undefined) => onSelectionChange(selectionBody, kept),
@@ -232,10 +246,24 @@ export function PagedByteBody({
     }
   }, [jumps]);
   const finding = find !== undefined && find.query !== '';
-  const [copy, setCopy] = useState<string>();
+  const [copy, setCopy] = useState<{
+    readonly key: string;
+    readonly text: string;
+  }>();
+  if (copy !== undefined && copy.key !== cellKey) {
+    setCopy(undefined);
+  }
+  const activeCopy = copy?.key === cellKey ? copy.text : undefined;
+  const onSelected = useCallback(
+    (next: string | undefined) =>
+      setCopy(next === undefined ? undefined : { key: cellKey, text: next }),
+    [cellKey],
+  );
   const selection = keptSelection?.selection;
   const selectedKey =
-    selection === undefined ? undefined : JSON.stringify(selection);
+    selection === undefined
+      ? undefined
+      : `${tab}:${version ?? ''}:${selectionBody}:${JSON.stringify(selection)}`;
   const [taken, setTaken] = useState<SelectedBytes>();
   useEffect(() => {
     if (selection === undefined || selectedKey === undefined) {
@@ -256,14 +284,22 @@ export function PagedByteBody({
     }
     const sought =
       layout === 'hex'
-        ? copy === undefined
+        ? activeCopy === undefined
           ? []
-          : hexBytes(copy)
+          : hexBytes(activeCopy)
         : taken?.key === selectedKey
           ? (taken?.bytes ?? [])
           : [];
     return bytesFound(bytes.start, bytes.data, sought);
-  }, [layout, copy, taken, selectedKey, bytes, highlightOccurrences, finding]);
+  }, [
+    layout,
+    activeCopy,
+    taken,
+    selectedKey,
+    bytes,
+    highlightOccurrences,
+    finding,
+  ]);
   const marksOf = (offset: number, length: number) =>
     find === undefined
       ? []
@@ -401,7 +437,7 @@ export function PagedByteBody({
       ends={rowEnds(top, lastTop)}
       lead={top}
       onScreen={setScreen}
-      onColumns={setColumns}
+      onColumns={onColumns}
       onFont={onFont}
       move={move}
       jump={jump}
@@ -413,6 +449,7 @@ export function PagedByteBody({
     >
       {table !== undefined && (
         <CellRows
+          key={cellKey}
           rows={rows}
           parts={rows.map(() => undefined)}
           wrapAt={undefined}
@@ -434,8 +471,9 @@ export function PagedByteBody({
             viewing.size !== undefined &&
             (bytes === undefined || (held.length === 0 && fresh === undefined))
           }
+          contentVersion={bytes?.version}
           text={undefined}
-          onSelected={setCopy}
+          onSelected={onSelected}
           kept={keptSelection}
           onKept={onKeptSelection}
           move={move}

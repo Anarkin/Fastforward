@@ -25,7 +25,12 @@ export interface PdfControls {
   readonly query: string;
   readonly options: SearchOptions;
   readonly placeOf: (fingerprint: string) => Promise<PdfPlace | undefined>;
-  readonly onPlace: (fingerprint: string, place: PdfPlace) => void;
+  readonly onPlace: (
+    tab: string,
+    version: string | undefined,
+    fingerprint: string,
+    place: PdfPlace,
+  ) => void;
   readonly zoomOf: () => PdfZoom | undefined;
   readonly onZoom: (zoom: PdfZoom) => void;
   readonly onFound: (found: PdfFound) => void;
@@ -100,9 +105,9 @@ export function usePdfPreview(tab: string | undefined) {
       tab === undefined
         ? Promise.resolve(undefined)
         : readPdfPlace(tab, fingerprint),
-    onPlace: (fingerprint, place) => {
-      if (tab !== undefined) {
-        keepPdfPlace(tab, fingerprint, place);
+    onPlace: (placedTab, placedVersion, fingerprint, place) => {
+      if (placedVersion !== undefined) {
+        keepPdfPlace(placedTab, placedVersion, fingerprint, place);
       }
     },
     zoomOf: () => zoom,

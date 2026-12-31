@@ -64,6 +64,7 @@ export const viewerToHostDecoder = tagged(
   }),
   typed('savePdfPlace', {
     tab: text(),
+    version: text(),
     fingerprint: pdfFingerprintSchema,
     place: pdfPlaceSchema,
   }),

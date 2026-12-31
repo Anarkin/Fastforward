@@ -14,10 +14,12 @@ const lineFeedSign = strings.symbols.lineFeed;
 
 export const readBudgetBytes = 512 * 1024;
 const maxReadBudgetBytes = 4 * 1024 * 1024;
+const maxFloorRows = 256;
 
 export interface ReadBudget {
   readonly least: number;
   readonly bytes: number;
+  readonly floor?: number;
 }
 
 function enough(
@@ -26,11 +28,12 @@ function enough(
   bytes: number,
   budget: ReadBudget | undefined,
 ): boolean {
+  const floor = Math.max(1, Math.min(maxFloorRows, budget?.floor ?? 1));
   return (
     rows.length >= count ||
     (budget !== undefined &&
       ((rows.length >= budget.least && bytes >= budget.bytes) ||
-        (rows.length > 0 && bytes >= maxReadBudgetBytes)))
+        (rows.length >= floor && bytes >= maxReadBudgetBytes)))
   );
 }
 

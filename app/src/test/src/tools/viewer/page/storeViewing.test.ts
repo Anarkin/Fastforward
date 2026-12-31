@@ -131,21 +131,28 @@ suite('Viewer store', () => {
     vi.useFakeTimers();
     try {
       const { keepPdfPlace, flushPdfPlace } = store.getState();
-      keepPdfPlace('3', 'pdf-a', { ...place, page: 1 });
-      keepPdfPlace('3', 'pdf-a', place);
+      keepPdfPlace('3', 'v1', 'pdf-a', { ...place, page: 1 });
+      keepPdfPlace('3', 'v1', 'pdf-a', place);
       assert.deepStrictEqual(posted, []);
       vi.advanceTimersByTime(1000);
-      keepPdfPlace('3', 'pdf-a', { ...place, page: 5 });
+      keepPdfPlace('3', 'v1', 'pdf-a', { ...place, page: 5 });
       flushPdfPlace();
       flushPdfPlace();
     } finally {
       vi.useRealTimers();
     }
     assert.deepStrictEqual(posted, [
-      { type: 'savePdfPlace', tab: '3', fingerprint: 'pdf-a', place },
       {
         type: 'savePdfPlace',
         tab: '3',
+        version: 'v1',
+        fingerprint: 'pdf-a',
+        place,
+      },
+      {
+        type: 'savePdfPlace',
+        tab: '3',
+        version: 'v1',
         fingerprint: 'pdf-a',
         place: { ...place, page: 5 },
       },

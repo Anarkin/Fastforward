@@ -1,7 +1,7 @@
 import { occurrencesOf } from '../../../components/cells/page/marks';
 import type { ScreenRow } from '../../../components/cells/page/lines';
 import type { KeptText } from '../../../components/cells/page/cellView';
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { TextEncoding } from '../../../components/encodings/shared/textEncodings';
 import type { ScrollSettings } from '../../../lib/page/scrollSettings';
 import type { ZoomedFont } from '../../../lib/page/zoom';
@@ -126,10 +126,23 @@ export function PagedTextBody({
   const { font, onFont, table, widths, dotLook } = useCellFont(tabSize);
   const counting =
     widths ?? withTabSize(cellWidthsOf(table ?? plainCells), tabSize);
-  const [copy, setCopy] = useState<string>();
+  const [copy, setCopy] = useState<{
+    readonly key: string;
+    readonly text: string;
+  }>();
+  const cellKey = `${tab}:${encoding}`;
+  if (copy !== undefined && copy.key !== cellKey) {
+    setCopy(undefined);
+  }
+  const activeCopy = copy?.key === cellKey ? copy.text : undefined;
+  const onSelected = useCallback(
+    (next: string | undefined) =>
+      setCopy(next === undefined ? undefined : { key: cellKey, text: next }),
+    [cellKey],
+  );
   const copiesIn = useMemo(
-    () => occurrencesOf(highlightOccurrences ? copy : undefined),
-    [highlightOccurrences, copy],
+    () => occurrencesOf(highlightOccurrences ? activeCopy : undefined),
+    [highlightOccurrences, activeCopy],
   );
   const wrapAt =
     wordWrap && columns !== undefined && Number.isFinite(columns)
@@ -291,6 +304,7 @@ export function PagedTextBody({
     >
       {table !== undefined && (
         <CellRows
+          key={cellKey}
           rows={shown}
           parts={parts}
           wrapAt={wrapAt}
@@ -311,8 +325,9 @@ export function PagedTextBody({
               .toReversed(),
           ].map((row) => ({ row, part: partOf(row) }))}
           held={loaded.rows}
+          contentVersion={loaded.version}
           text={text?.text}
-          onSelected={setCopy}
+          onSelected={onSelected}
           kept={keptSelection}
           onKept={onKeptSelection}
           move={move}

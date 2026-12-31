@@ -422,4 +422,130 @@ suite('Text of a viewed file', () => {
       assert.ok(rows());
     });
   });
+
+  test('advances forward without deadlocking or scrolling backwards when main caps rows below screen height before EOF', async () => {
+    const cap = 64;
+    const tall = 80;
+    const longLines = fileOf(Array.from({ length: 500 }, () => 60_000));
+    const cappedAnswer = (ask: ReadRows) => {
+      const full = answerOf(longLines, ask);
+      const earlier = full.rows.slice(
+        Math.max(0, full.anchorIndex - cap),
+        full.anchorIndex,
+      );
+      const later = full.rows.slice(full.anchorIndex, full.anchorIndex + cap);
+      return {
+        ...full,
+        rows: [...earlier, ...later],
+        anchorIndex: earlier.length,
+      };
+    };
+    const dom = new JSDOM('<!doctype html><main></main>', {
+      pretendToBeVisual: true,
+    });
+    dom.window.matchMedia = () =>
+      Object.assign(new dom.window.EventTarget(), {
+        matches: false,
+        media: '',
+        onchange: null,
+        addListener: noop,
+        removeListener: noop,
+      });
+    Object.defineProperty(dom.window.HTMLElement.prototype, 'clientHeight', {
+      configurable: true,
+      get(this: HTMLElement) {
+        if (this.classList.contains('viewer-sideways')) {
+          return tall;
+        }
+        return this.classList.contains('viewer-body') ? tall + barBelow : 0;
+      },
+    });
+    const globals = {
+      window: dom.window,
+      document: dom.window.document,
+      Element: dom.window.Element,
+      HTMLElement: dom.window.HTMLElement,
+      matchMedia: dom.window.matchMedia,
+      getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
+      requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
+      cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
+      devicePixelRatio: 1,
+      ResizeObserver: class {
+        observe(): void {}
+        unobserve(): void {}
+        disconnect(): void {}
+      },
+      IS_REACT_ACT_ENVIRONMENT: true,
+    };
+    const saved = Object.fromEntries(
+      Object.keys(globals).map((name) => [name, Reflect.get(globalThis, name)]),
+    );
+    Object.assign(globalThis, globals);
+    try {
+      const { createRoot } = await import('react-dom/client');
+      const main = dom.window.document.querySelector('main');
+      assert.ok(main);
+      const root = createRoot(main);
+      const posted: ViewerToHost[] = [];
+      const store = createViewerStore((message) => posted.push(message), {
+        tabs: new Map([['3', { cache: {} }]]),
+      });
+      const answered = new Set<number>();
+      const places: number[] = [];
+      const answerPending = async () => {
+        for (;;) {
+          const ask = posted.find(
+            (message): message is ReadRows =>
+              message.type === 'readRows' && !answered.has(message.request),
+          );
+          if (ask === undefined) {
+            break;
+          }
+          answered.add(ask.request);
+          await act(async () => store.getState().receive(cappedAnswer(ask)));
+        }
+      };
+      const pressKey = (key: string) =>
+        act(async () => {
+          main
+            .querySelector('.viewer-body')
+            ?.dispatchEvent(
+              new dom.window.KeyboardEvent('keydown', { key, bubbles: true }),
+            );
+        });
+      await act(async () => {
+        renderIn(
+          root,
+          <ViewerStore value={store}>
+            <TextBody
+              encoding="utf-8"
+              language={undefined}
+              viewing={{ tab: '3', size: longLines.size, version: '1' }}
+              place={() => 0}
+              onPlace={(byte) => places.push(byte)}
+            />
+          </ViewerStore>,
+        );
+      });
+      await answerPending();
+      assert.strictEqual(places.at(-1), 0);
+
+      await pressKey('ArrowDown');
+      await answerPending();
+      assert.strictEqual(places.at(-1), 60_000);
+
+      for (let step = 0; step < 3; step++) {
+        await pressKey('PageDown');
+        await answerPending();
+      }
+      const mid = places.at(-1) ?? 0;
+      assert.ok(mid >= 60_000 * 64, `expected mid-file position, got ${mid}`);
+      await pressKey('ArrowDown');
+      await answerPending();
+      assert.strictEqual(places.at(-1), mid + 60_000);
+      await act(async () => root.unmount());
+    } finally {
+      Object.assign(globalThis, saved);
+    }
+  });
 });

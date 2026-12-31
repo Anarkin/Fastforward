@@ -24,16 +24,24 @@ export function documentLink(
     return undefined;
   }
   const mark = slashed.indexOf('#');
-  const target = decoded(mark < 0 ? slashed : slashed.slice(0, mark));
+  const rawTarget = decoded(mark < 0 ? slashed : slashed.slice(0, mark));
   const anchor = mark < 0 ? '' : decoded(slashed.slice(mark + 1));
-  if (target === undefined || anchor === undefined) {
+  if (rawTarget === undefined || anchor === undefined) {
+    return undefined;
+  }
+  const target = rawTarget.replaceAll('\\', '/');
+  if (scheme.test(target) || target.startsWith('/')) {
     return undefined;
   }
   if (target === '') {
     return { path: document, anchor };
   }
   const parts = document.replaceAll('\\', '/').split('/').slice(0, -1);
-  const root = parts[0] === '' && parts[1] === '' ? shareRoot : 1;
+  const isShare = parts[0] === '' && parts[1] === '';
+  if (isShare && parts.length < shareRoot) {
+    return undefined;
+  }
+  const root = isShare ? shareRoot : 1;
   for (const part of target.split('/')) {
     if (part === '..') {
       if (parts.length <= root) {
@@ -44,5 +52,7 @@ export function documentLink(
       parts.push(part);
     }
   }
-  return { path: parts.join('/'), anchor };
+  const separator =
+    !document.startsWith('/') && document.includes('\\') ? '\\' : '/';
+  return { path: parts.join(separator), anchor };
 }

@@ -142,12 +142,15 @@ export class Viewers {
         showing.viewing.size = next.size;
         showing.viewing.binary = next.binary;
       }
-      this.viewed(page, tab, file, next.version);
+      const effectiveVersion = forced
+        ? `${next.version} ${++refreshes}`
+        : next.version;
+      this.viewed(page, tab, file, effectiveVersion);
       postTool.viewer(page, {
         type: 'viewing',
         tab,
         size: next.size,
-        version: forced ? `${next.version} ${++refreshes}` : next.version,
+        version: effectiveVersion,
         binary: next.binary,
         hidden: next.hidden,
         ...(next.detected !== undefined && { detected: next.detected }),
@@ -339,7 +342,11 @@ export class Viewers {
           const start = exact
             ? Math.min(anchor, size)
             : await rowStartAt(read, Math.min(anchor, size), coding);
-          const budget = { least, bytes: readBudgetBytes };
+          const budget = {
+            least,
+            bytes: readBudgetBytes,
+            floor: Math.ceil(least / 3),
+          };
           return Promise.all([
             rowsBefore(read, size, start, before, coding, budget),
             rowsFrom(read, size, start, after, coding, budget),

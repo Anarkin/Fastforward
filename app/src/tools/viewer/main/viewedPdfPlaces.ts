@@ -8,36 +8,73 @@ export interface ViewedPdfPlacesAccess {
   readonly pdfPlaces: PdfPlaceStore;
 }
 
-const maxClosedPdfTabs = 64;
+const maxRetiredPdfTabs = 64;
 
 interface PdfTab {
+  readonly tab: string;
   page: Page;
   file: string;
   version: string;
   fingerprint?: string | undefined;
 }
 
+const retiredKey = (tab: string, version: string): string =>
+  `${tab}\0${version}`;
+
 export class ViewedPdfPlaces {
   private readonly pdfTabs = new Map<string, PdfTab>();
-  private readonly closedPdfTabs = new Map<string, PdfTab>();
+  private readonly retiredPdfTabs = new Map<string, PdfTab>();
 
   constructor(
     private readonly access: ViewedPdfPlacesAccess,
     private readonly pages: ViewerPages,
   ) {}
 
+  private retire(entry: PdfTab): void {
+    const key = retiredKey(entry.tab, entry.version);
+    this.retiredPdfTabs.delete(key);
+    this.retiredPdfTabs.set(key, entry);
+    while (this.retiredPdfTabs.size > maxRetiredPdfTabs) {
+      const oldest = this.retiredPdfTabs.keys().next().value;
+      if (oldest === undefined) {
+        break;
+      }
+      this.retiredPdfTabs.delete(oldest);
+    }
+  }
+
   viewed(page: Page, tab: string, file: string, version: string): void {
-    this.closedPdfTabs.delete(tab);
+    const existing = this.pdfTabs.get(tab);
     if (isPdf(file)) {
-      const existing = this.pdfTabs.get(tab);
-      const fingerprint =
+      if (
         existing !== undefined &&
         existing.file === file &&
         existing.version === version
-          ? existing.fingerprint
+      ) {
+        this.pdfTabs.set(tab, {
+          tab,
+          page,
+          file,
+          version,
+          fingerprint: existing.fingerprint,
+        });
+        return;
+      }
+      if (existing !== undefined) {
+        this.retire(existing);
+      }
+      const key = retiredKey(tab, version);
+      const restored = this.retiredPdfTabs.get(key);
+      this.retiredPdfTabs.delete(key);
+      const fingerprint =
+        restored !== undefined &&
+        restored.page === page &&
+        restored.file === file
+          ? restored.fingerprint
           : undefined;
-      this.pdfTabs.set(tab, { page, file, version, fingerprint });
-    } else {
+      this.pdfTabs.set(tab, { tab, page, file, version, fingerprint });
+    } else if (existing !== undefined) {
+      this.retire(existing);
       this.pdfTabs.delete(tab);
     }
   }
@@ -48,20 +85,12 @@ export class ViewedPdfPlaces {
       return;
     }
     this.pdfTabs.delete(tab);
-    this.closedPdfTabs.delete(tab);
-    this.closedPdfTabs.set(tab, entry);
-    while (this.closedPdfTabs.size > maxClosedPdfTabs) {
-      const oldest = this.closedPdfTabs.keys().next().value;
-      if (oldest === undefined) {
-        break;
-      }
-      this.closedPdfTabs.delete(oldest);
-    }
+    this.retire(entry);
   }
 
   clear(): void {
     this.pdfTabs.clear();
-    this.closedPdfTabs.clear();
+    this.retiredPdfTabs.clear();
   }
 
   private viewedPdf(page: Page, tab: unknown, fingerprint: unknown) {
@@ -101,13 +130,17 @@ export class ViewedPdfPlaces {
     page: Page,
     {
       tab,
+      version,
       fingerprint,
       place,
     }: Extract<ViewerToHost, { type: 'savePdfPlace' }>,
   ): Promise<void> {
+    const active = typeof tab === 'string' ? this.pdfTabs.get(tab) : undefined;
     const entry =
-      typeof tab === 'string'
-        ? (this.pdfTabs.get(tab) ?? this.closedPdfTabs.get(tab))
+      typeof tab === 'string' && typeof version === 'string'
+        ? active?.version === version
+          ? active
+          : this.retiredPdfTabs.get(retiredKey(tab, version))
         : undefined;
     const checked = pdfPlaceOf(place);
     if (

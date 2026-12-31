@@ -2,6 +2,7 @@ import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import {
   lineStartsIn,
+  readBudgetBytes,
   rowStartAt,
   rowsBefore,
   rowsFrom,
@@ -541,5 +542,27 @@ next`);
         label,
       );
     }
+  });
+
+  test('does not cap long whole lines below the visible row floor in ReadBudget while still capping excess prefetch above 4 MiB', async () => {
+    const line = `${'x'.repeat(63_999)}\n`;
+    const { read, size } = inMemory(line.repeat(120));
+    const tallBudget = { least: 240, bytes: readBudgetBytes, floor: 80 };
+
+    const forward = await rowsFrom(read, size, 0, 240, undefined, tallBudget);
+    const backward = await rowsBefore(
+      read,
+      size,
+      size,
+      240,
+      undefined,
+      tallBudget,
+    );
+    assert.strictEqual(forward.length, 80);
+    assert.strictEqual(backward.length, 80);
+
+    const shortBudget = { least: 120, bytes: readBudgetBytes, floor: 40 };
+    const capped = await rowsFrom(read, size, 0, 120, undefined, shortBudget);
+    assert.ok(capped.length >= 40 && capped.length < 120);
   });
 });

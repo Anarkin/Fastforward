@@ -47,6 +47,7 @@ export function viewerActions(sent: (message: ViewerToHost) => void): {
   let pendingPdfPlace:
     | {
         readonly tab: string;
+        readonly version: string;
         readonly fingerprint: string;
         readonly place: PdfPlace;
       }
@@ -58,7 +59,7 @@ export function viewerActions(sent: (message: ViewerToHost) => void): {
     const pending = pendingPdfPlace;
     pendingPdfPlace = undefined;
     if (pending !== undefined) {
-      post({ type: 'savePdfPlace', ...pending });
+      sent({ type: 'savePdfPlace', ...pending });
     }
   };
   return {
@@ -135,8 +136,16 @@ export function viewerActions(sent: (message: ViewerToHost) => void): {
           });
           post({ type: 'readPdfPlace', tab, fingerprint, request });
         }),
-      keepPdfPlace: (tab, fingerprint, place) => {
-        pendingPdfPlace = { tab, fingerprint, place };
+      keepPdfPlace: (tab, version, fingerprint, place) => {
+        if (
+          pendingPdfPlace !== undefined &&
+          (pendingPdfPlace.tab !== tab ||
+            pendingPdfPlace.version !== version ||
+            pendingPdfPlace.fingerprint !== fingerprint)
+        ) {
+          flushPdfPlace();
+        }
+        pendingPdfPlace = { tab, version, fingerprint, place };
         pdfPlaceTimer ??= setTimeout(flushPdfPlace, pdfPlaceEvery);
       },
       flushPdfPlace,

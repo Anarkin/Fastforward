@@ -154,7 +154,11 @@ export async function answerBufferRead(
   const start = exact
     ? Math.min(anchor, size)
     : await rowStartAt(read, Math.min(anchor, size), coding);
-  const budget = { least, bytes: readBudgetBytes };
+  const budget = {
+    least,
+    bytes: readBudgetBytes,
+    floor: Math.ceil(least / 3),
+  };
   const [earlier, later] = await Promise.all([
     rowsBefore(read, size, start, before, coding, budget),
     rowsFrom(read, size, start, after, coding, budget),

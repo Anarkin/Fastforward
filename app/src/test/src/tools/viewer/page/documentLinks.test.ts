@@ -60,10 +60,46 @@ suite('Links in documents', () => {
     for (const [start, href] of [
       [shared, '../../evil/s/x.md'],
       [shared, '../../../evil/s/x.md'],
+      ['//server/share', 'b.md'],
+      ['\\\\server\\share', 'b.md'],
       ['C:/docs/a.md', '../../b.md'],
       ['/docs/a.md', '../../b.md'],
     ]) {
       assert.strictEqual(documentLink(start, href), undefined, href);
+    }
+  });
+
+  test('preserves Windows backslash separators and rejects encoded backslashes, leading slashes, and schemes after decoding', () => {
+    assert.deepStrictEqual(
+      documentLink('C:\\Code\\project\\docs\\guide.md', '../README.md#top'),
+      {
+        path: 'C:\\Code\\project\\README.md',
+        anchor: 'top',
+      },
+    );
+    assert.deepStrictEqual(
+      documentLink('\\\\server\\share\\docs\\a.md', '../b.md'),
+      {
+        path: '\\\\server\\share\\b.md',
+        anchor: '',
+      },
+    );
+    assert.deepStrictEqual(documentLink('/tmp/a\\b/guide.md', 'other.md'), {
+      path: '/tmp/a/b/other.md',
+      anchor: '',
+    });
+    for (const encoded of [
+      '..%5C..%5C..%5C..%5C..%5Csecret.md',
+      '%2Fetc%2Fpasswd',
+      '%5C%5Cserver%5Cshare%5Ca.md',
+      'file%3A///C:/a.md',
+      'C%3A%5Ca.md',
+    ]) {
+      assert.strictEqual(
+        documentLink('C:\\Code\\docs\\guide.md', encoded),
+        undefined,
+        encoded,
+      );
     }
   });
 });

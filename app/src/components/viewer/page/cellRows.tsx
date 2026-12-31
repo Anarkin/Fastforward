@@ -46,6 +46,7 @@ interface CellRowsProps {
   readonly ahead: readonly RowAhead[];
   readonly held: readonly ScreenRow[];
   readonly unread?: boolean;
+  readonly contentVersion?: string | undefined;
   readonly text: string | undefined;
   readonly onSelected: (copy: string | undefined) => void;
   readonly kept: KeptText | undefined;
@@ -74,6 +75,7 @@ export function CellRows({
   ahead,
   held,
   unread = false,
+  contentVersion,
   text,
   onSelected,
   kept,
@@ -184,6 +186,7 @@ export function CellRows({
       held,
       partial: true,
       unread,
+      contentVersion,
       warming,
       kept,
       events: {

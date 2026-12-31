@@ -93,18 +93,52 @@ suite('Viewer store versions', () => {
     assert.strictEqual(store.getState().tabs.get('1')?.versions, undefined);
 
     const place = { page: 5, left: 0, top: 10 };
-    keepPdfPlace('1', 'ab12', place);
+    keepPdfPlace('1', 'v1', 'ab12', place);
     keepTabs();
     assert.deepStrictEqual(posted, [
-      { type: 'savePdfPlace', tab: '1', fingerprint: 'ab12', place },
+      {
+        type: 'savePdfPlace',
+        tab: '1',
+        version: 'v1',
+        fingerprint: 'ab12',
+        place,
+      },
     ]);
 
     posted.length = 0;
     const nextPlace = { page: 8, left: 0, top: 20 };
-    keepPdfPlace('1', 'ab12', nextPlace);
+    keepPdfPlace('1', 'v1', 'ab12', nextPlace);
     releaseTab('1');
     assert.deepStrictEqual(posted, [
-      { type: 'savePdfPlace', tab: '1', fingerprint: 'ab12', place: nextPlace },
+      {
+        type: 'savePdfPlace',
+        tab: '1',
+        version: 'v1',
+        fingerprint: 'ab12',
+        place: nextPlace,
+      },
+    ]);
+  });
+
+  test('flushes departing savePdfPlace immediately without queueing behind awaited viewing on version switches', () => {
+    const { posted, store } = viewerStore();
+    const { receive, keepPdfPlace, flushPdfPlace } = store.getState();
+    receive({ type: 'show', tab: '1', file: '/work/book.pdf' });
+    receive({ type: 'viewing', tab: '1', size: 100, version: 'v1' });
+
+    const departingPlace = { page: 14, left: 0, top: 80 };
+    receive({ type: 'show', tab: '1', file: '/work/book.pdf', version: hash });
+    keepPdfPlace('1', 'v1', 'ab12', departingPlace);
+    flushPdfPlace();
+
+    assert.deepStrictEqual(posted, [
+      {
+        type: 'savePdfPlace',
+        tab: '1',
+        version: 'v1',
+        fingerprint: 'ab12',
+        place: departingPlace,
+      },
     ]);
   });
 });

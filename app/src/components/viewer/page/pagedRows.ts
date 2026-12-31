@@ -32,7 +32,6 @@ import {
   jumpedWithin,
   scrolled,
   topShown,
-  topWithin,
 } from './textScroll';
 import { lineScaleOf, rowsOfLine } from './lineScale';
 
@@ -74,6 +73,19 @@ interface Placing {
 }
 
 const rowsAsked = (rows: number): number => Math.min(maxRowsAsked, rows);
+
+const clampedTop = (
+  arrived: readonly ScreenRow[],
+  wanted: number,
+  screen: number,
+  size: number,
+): number =>
+  topShown(
+    arrived,
+    Math.max(0, Math.min(wanted, Math.max(0, arrived.length - 1))),
+    screen,
+    size,
+  );
 
 const placeOf = (row: ScreenRow | undefined): Place => ({
   index: row?.index ?? 0,
@@ -341,15 +353,16 @@ export function usePagedTextRows({
           follow: true,
           refill: true,
           topOf: (first, arrived) =>
-            topWithin(
+            clampedTop(
+              arrived,
               rowWithChar(arrived, first, top.from),
-              arrived.length,
               screen,
+              size ?? 0,
             ),
         });
       }
     },
-    [requests, screen, setRead, version],
+    [requests, screen, size, setRead, version],
   );
 
   const move = useCallback(
@@ -368,16 +381,23 @@ export function usePagedTextRows({
       if (within === undefined) {
         const reach = Math.max(screen, maxRowsAsked - screen * 3);
         const step = Math.max(-reach, Math.min(reach, by));
+        const sameVersion = shown.version === version && shown.rows.length > 0;
+        const anchorAt = sameVersion
+          ? Math.max(0, Math.min(shown.rows.length - 1, shown.top + step))
+          : shown.top;
+        const base = shown.rows[anchorAt] ?? from;
+        const remaining = sameVersion ? shown.top + step - anchorAt : step;
         askPlace({
-          anchor: from.row.start,
+          anchor: base.row.start,
           exact: shown.version === version,
-          before: Math.max(0, -step) + screen * 2,
-          after: Math.max(0, step) + screen * 3,
+          before: Math.max(0, -remaining) + screen * 2,
+          after: Math.max(0, remaining) + screen * 3,
           topOf: (first, arrived) =>
-            topWithin(
-              rowWithChar(arrived, first, from.from) + step,
-              arrived.length,
+            clampedTop(
+              arrived,
+              rowWithChar(arrived, first, base.from) + remaining,
               screen,
+              size ?? 0,
             ),
         });
         if (placing.current !== undefined) {
@@ -461,7 +481,7 @@ export function usePagedTextRows({
         after: screen + 1,
         topOf: (first, arrived) => {
           const row = rowWithByte(arrived, first, anchor);
-          const top = topWithin(row, arrived.length, screen);
+          const top = clampedTop(arrived, row, screen, size ?? 0);
           part?.(top === row ? partOfRow(arrived, row, anchor) : 0);
           return top;
         },
@@ -495,15 +515,16 @@ export function usePagedTextRows({
       after: screen * 3,
       follow: true,
       topOf: (first, arrived) =>
-        topWithin(
+        clampedTop(
+          arrived,
           from === undefined
             ? rowWithByte(arrived, first, placed)
             : rowWithChar(arrived, first, from.from),
-          arrived.length,
           screen,
+          size ?? 0,
         ),
     });
-  }, [requests, viewing, version, screen, measured, place]);
+  }, [requests, viewing, size, version, screen, measured, place]);
 
   const goToMatch = useEffectEvent(() => {
     const target = find?.current;
@@ -521,10 +542,11 @@ export function usePagedTextRows({
         before: screen * 2,
         after: screen * 3,
         topOf: (first, arrived) =>
-          topWithin(
+          clampedTop(
+            arrived,
             rowWithByte(arrived, first, target.start) - rowsAboveMatch,
-            arrived.length,
             screen,
+            size ?? 0,
           ),
       });
     }
