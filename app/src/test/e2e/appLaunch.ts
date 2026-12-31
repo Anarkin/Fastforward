@@ -303,15 +303,17 @@ export async function launchApp(
       }, display),
     );
   }
-  onceFirstLoaded(app, () =>
-    app.evaluate(({ app: started, BrowserWindow }) => {
-      for (const window of BrowserWindow.getAllWindows()) {
-        window.setIgnoreMouseEvents(true);
-      }
-      started.on('browser-window-created', (_event, window) => {
-        window.setIgnoreMouseEvents(true);
-      });
-    }),
-  );
+  if (process.platform !== 'linux') {
+    onceFirstLoaded(app, () =>
+      app.evaluate(({ app: started, BrowserWindow }) => {
+        for (const window of BrowserWindow.getAllWindows()) {
+          window.setIgnoreMouseEvents(true);
+        }
+        started.on('browser-window-created', (_event, window) => {
+          window.setIgnoreMouseEvents(true);
+        });
+      }),
+    );
+  }
   return app;
 }
