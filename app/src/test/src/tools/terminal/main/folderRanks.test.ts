@@ -58,6 +58,14 @@ suite('Terminal folder ranks', () => {
     assert.deepStrictEqual(aged, [{ folder: '/busy', visits: 900, last: now }]);
   });
 
+  test('keeps a newly visited folder when aging triggers at total above a thousand', () => {
+    const aged = withVisit([visits('/busy', 1000, hour)], '/fresh', now);
+    assert.deepStrictEqual(aged, [
+      { folder: '/fresh', visits: 1, last: now },
+      { folder: '/busy', visits: 900, last: now - hour },
+    ]);
+  });
+
   test('reads only the visits it saved from the state, leaving out anything else', () => {
     assert.deepStrictEqual(
       visitsIn([

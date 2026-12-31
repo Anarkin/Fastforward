@@ -50,6 +50,7 @@ import { inNextFrame } from '../../../lib/page/afterPaint';
 import { setWheeled } from '../../../lib/page/scrollbarLinks';
 import { lineAt, scrolledBack } from './scrolledBack';
 import { stepped, type Heading } from './lineSteps';
+import { TerminalWriteQueue } from './writeQueue';
 
 const resizeDelay = 50;
 const webglRecoveryDelays: readonly number[] = [100, 300, 1000, 3000];
@@ -174,6 +175,7 @@ export class TerminalView {
   private exited = false;
   private heading: Heading | undefined;
   private readonly cursorColor: CursorThemeColor;
+  private readonly writes: TerminalWriteQueue;
 
   constructor(
     private readonly xterm: Xterm,
@@ -193,6 +195,9 @@ export class TerminalView {
       linkHandler: { activate: () => undefined },
       ...windowsPtyOptions(options.windowsPty),
     });
+    this.writes = new TerminalWriteQueue((data, callback) =>
+      this.terminal.write(data, callback),
+    );
     this.terminal.loadAddon(new xterm.UnicodeGraphemesAddon());
     limitCounts(this.terminal);
     this.terminal.onWriteParsed(this.findAgain);
@@ -327,14 +332,13 @@ export class TerminalView {
     switch (message.type) {
       case 'screen':
         if (message.tab === tab) {
+          this.writes.reset();
           this.place.writing();
           this.terminal.reset();
           this.cursor.reset();
           this.applyTheme();
-          this.terminal.write(`\x1b[?25h${message.data}`, () => {
-            if (!this.disposed) {
-              this.place.restore(message.top, message.selection);
-            }
+          this.writes.enqueue(`\x1b[?25h${message.data}`, () => {
+            this.place.restore(message.top, message.selection);
           });
           this.exited = message.exited;
         }
@@ -342,10 +346,8 @@ export class TerminalView {
       case 'output':
         if (message.tab === tab) {
           const chars = message.data.length;
-          this.terminal.write(message.data, () => {
-            if (!this.disposed) {
-              post({ type: 'ack', tab, chars });
-            }
+          this.writes.enqueue(message.data, () => {
+            post({ type: 'ack', tab, chars });
           });
         }
         return;
@@ -361,6 +363,7 @@ export class TerminalView {
 
   dispose(): void {
     this.disposed = true;
+    this.writes.dispose();
     clearTimeout(this.resizing);
     clearTimeout(this.webglRetry);
     this.webglRetry = undefined;

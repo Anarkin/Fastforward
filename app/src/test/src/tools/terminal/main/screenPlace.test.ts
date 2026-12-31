@@ -109,6 +109,26 @@ suite('Place a terminal tab was left at', () => {
     mirror.dispose();
   });
 
+  test('preserves selections made on the alternate screen, keeps them across column resizes, and drops them on row resize or leaving alternate screen', async () => {
+    const mirror = createMirror({ columns: 20, rows: 5, scrollback: 100 });
+    await written(mirror, '\x1b[?1049hrow0\r\nrow1\r\nrow2');
+    const selection = { start: { x: 1, y: 0 }, end: { x: 4, y: 2 } };
+    mirror.place.selected(selection);
+    assert.deepStrictEqual(mirror.place.place().selection, selection);
+
+    mirror.terminal.resize(30, 5);
+    assert.deepStrictEqual(mirror.place.place().selection, selection);
+
+    mirror.terminal.resize(30, 6);
+    assert.strictEqual(mirror.place.place().selection, undefined);
+
+    mirror.place.selected(selection);
+    assert.deepStrictEqual(mirror.place.place().selection, selection);
+    await written(mirror, '\x1b[?1049l');
+    assert.strictEqual(mirror.place.place().selection, undefined);
+    mirror.dispose();
+  });
+
   test('keeps the lines and columns a page tells within the history, as the page is not trusted', async () => {
     const mirror = createMirror({ columns: 20, rows: 5, scrollback: 100 });
     await written(mirror, `line 0${lines(1, 9)}`);

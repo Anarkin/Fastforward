@@ -715,6 +715,10 @@ suite('Terminal view', () => {
           open() {}
           focus() {}
           reset() {}
+          getSelectionPosition() {
+            return undefined;
+          }
+          clearSelection() {}
           scrollToLine(line: number) {
             scrolled.push(line);
           }

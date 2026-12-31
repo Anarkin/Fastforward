@@ -745,4 +745,44 @@ suite('Terminal sessions', () => {
     await until(() => folders().length === 1);
     assert.deepStrictEqual(folders(), ['/next']);
   });
+
+  test('orders mirror resize after queued writes so pre-resize scroll regions do not survive attach resize, and flushes held output on overlapping attach', async () => {
+    const { ptyHost, ptys, clock, events, start, attach } = host();
+    start(80, 24);
+    ptys.last().print('\x1b[2;8rhello');
+    await clock.fire();
+    const screen = await attach(80, 10);
+    assert.ok(screen?.type === 'screen');
+    assert.strictEqual(
+      new RegExp(`${String.fromCharCode(0x1b)}\\[\\d+;\\d+r`).test(screen.data),
+      false,
+    );
+
+    ptyHost.receive({
+      type: 'attach',
+      id: '1',
+      columns: 80,
+      rows: 10,
+      scrollback: 1000,
+    });
+    ptys.last().print('between-attaches');
+    const secondBefore = events.length;
+    ptyHost.receive({
+      type: 'attach',
+      id: '1',
+      columns: 80,
+      rows: 10,
+      scrollback: 1000,
+    });
+    await until(() =>
+      events.slice(secondBefore).some((event) => event.type === 'screen'),
+    );
+    const secondScreen = events
+      .slice(secondBefore)
+      .find((event) => event.type === 'screen');
+    assert.ok(
+      secondScreen?.type === 'screen' &&
+        secondScreen.data.includes('between-attaches'),
+    );
+  });
 });

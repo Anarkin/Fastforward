@@ -6,12 +6,21 @@ export interface Place {
   readonly selection: CellRange | undefined;
 }
 
-interface KeptSelection {
-  readonly start: IMarker | undefined;
-  readonly startX: number;
-  readonly end: IMarker | undefined;
-  readonly endX: number;
-}
+type KeptSelection =
+  | {
+      readonly kind: 'normal';
+      readonly start: IMarker | undefined;
+      readonly startX: number;
+      readonly end: IMarker | undefined;
+      readonly endX: number;
+    }
+  | {
+      readonly kind: 'alternate';
+      readonly startY: number;
+      readonly startX: number;
+      readonly endY: number;
+      readonly endX: number;
+    };
 
 export class ScreenPlace {
   private top: IMarker | undefined;
@@ -29,6 +38,19 @@ export class ScreenPlace {
       }
       const { selection } = this;
       if (selection === undefined) {
+        return;
+      }
+      if (selection.kind === 'alternate') {
+        if (
+          selection.startX > cols ||
+          selection.endX > cols ||
+          (selection.endY - selection.startY) * cols +
+            selection.endX -
+            selection.startX <=
+            0
+        ) {
+          this.unselect();
+        }
         return;
       }
       const startDisposed =
@@ -63,6 +85,16 @@ export class ScreenPlace {
     }
     const startX = this.columnOf(selection.start.x);
     const endX = this.columnOf(selection.end.x);
+    if (this.terminal.buffer.active.type === 'alternate') {
+      const maxRow = Math.max(0, this.terminal.rows - 1);
+      const startY = Math.min(Math.max(selection.start.y, 0), maxRow);
+      const endY = Math.min(Math.max(selection.end.y, 0), maxRow);
+      if (endY < startY || (endY === startY && endX <= startX)) {
+        return;
+      }
+      this.selection = { kind: 'alternate', startY, startX, endY, endX };
+      return;
+    }
     const start = this.markerAt(selection.start.y);
     const end = this.markerAt(selection.end.y);
     if (
@@ -75,11 +107,26 @@ export class ScreenPlace {
       end?.dispose();
       return;
     }
-    this.selection = { start, startX, end, endX };
+    this.selection = { kind: 'normal', start, startX, end, endX };
   }
 
   place(): Place {
     const { top, selection } = this;
+    if (selection?.kind === 'alternate') {
+      const valid =
+        selection.endY > selection.startY ||
+        (selection.endY === selection.startY &&
+          selection.endX > selection.startX);
+      return {
+        top: top === undefined ? undefined : Math.max(top.line, 0),
+        selection: valid
+          ? {
+              start: { x: selection.startX, y: selection.startY },
+              end: { x: selection.endX, y: selection.endY },
+            }
+          : undefined,
+      };
+    }
     const end = selection?.end;
     const start = selection?.start;
     const startX =
@@ -109,8 +156,10 @@ export class ScreenPlace {
   }
 
   private unselect(): void {
-    this.selection?.start?.dispose();
-    this.selection?.end?.dispose();
+    if (this.selection?.kind === 'normal') {
+      this.selection.start?.dispose();
+      this.selection.end?.dispose();
+    }
     this.selection = undefined;
   }
 

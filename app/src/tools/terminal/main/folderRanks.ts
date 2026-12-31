@@ -49,7 +49,13 @@ export function withVisit(
   const total = visited.reduce((sum, entry) => sum + entry.visits, 0);
   return total > maxVisits
     ? visited
-        .map((entry) => ({ ...entry, visits: entry.visits * aging }))
+        .map((entry, index) => ({
+          ...entry,
+          visits:
+            index === 0
+              ? Math.max(1, entry.visits * aging)
+              : entry.visits * aging,
+        }))
         .filter((entry) => entry.visits >= 1)
     : visited;
 }

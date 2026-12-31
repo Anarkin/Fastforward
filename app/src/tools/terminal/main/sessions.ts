@@ -184,7 +184,9 @@ class Session {
     this.columns = columns;
     this.rows = rows;
     attempt(() => this.pty?.resize(columns, rows));
-    resizeKeepingCursor(this.mirror.terminal, columns, rows);
+    this.afterOutput(() =>
+      resizeKeepingCursor(this.mirror.terminal, columns, rows),
+    );
   }
 
   attach(
@@ -195,6 +197,7 @@ class Session {
   ): void {
     this.attached = false;
     this.attachmentToken = token;
+    this.holding = false;
     this.copyUndrawn();
     this.flush();
     const attachment = ++this.attachment;
