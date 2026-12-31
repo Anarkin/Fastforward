@@ -10,8 +10,10 @@ import {
 import { strings } from '../../../../../lib/shared/strings';
 import { defaultRenameConfig } from '../../../../../tools/commander/shared/changeFiles';
 import type { FileSearch } from '../../../../../tools/commander/shared/search';
-import { waitFor } from '../../../../helpers/fixtures';
+import { defaultSettings, waitFor } from '../../../../helpers/fixtures';
 import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
+import { SideSearch } from '../../../../../tools/commander/main/sideSearch';
+import { newPane, Sides } from '../../../../../tools/commander/main/sides';
 import { commander, plansOf, tab, type Listed } from './commanderFixtures';
 import { CommanderPage } from './fakePage';
 import { at, file, folder, root } from './entryFixtures';
@@ -574,5 +576,125 @@ suite('Commander tool file search', () => {
         ),
       ),
     );
+  });
+
+  test('does not start an orphaned search when the tab closes while typedPath resolves to the current folder', async () => {
+    const gate = Promise.withResolvers<string | undefined>();
+    let walked = 0;
+    const sides = new Sides();
+    const page = new CommanderPage();
+    const left = newPane(root);
+    const right = newPane(root);
+    sides.panes.set('1', { left, right, active: 'left' });
+    sides.shown.set(page, { tab: '1', watching: new Map() });
+    const sideSearch = new SideSearch(
+      {
+        platform: 'win32',
+        codePage: () => Promise.resolve('utf-8'),
+        settings: () => defaultSettings().tools.commander,
+        knownFolder: () => gate.promise,
+        searchWalker: {
+          walk: () => {
+            walked += 1;
+            return Promise.resolve({
+              folders: [],
+              rest: [],
+              walked: 0,
+              matched: 0,
+              failed: 0,
+              skippedOnline: 0,
+            });
+          },
+          close: () => {},
+        },
+      },
+      sides,
+      {
+        listed: () => Promise.resolve({ entries: [] }),
+        postListing: () => {},
+        list: () => Promise.resolve(),
+        endFlat: () => {},
+        endSizing: () => {},
+        endDuplicates: () => {},
+        searchRead: () => {},
+        refuse: () => {},
+      },
+    );
+    const searching = sideSearch.search(page, {
+      type: 'search',
+      tab: '1',
+      side: 'left',
+      folder: 'shell:downloads',
+      search: searchOf({ names: { query: 'a', options: plainSearch } }),
+    });
+    sides.panes.delete('1');
+    sides.shown.delete(page);
+    gate.resolve(root);
+    await searching;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.strictEqual(walked, 0);
+    assert.strictEqual(left.search, undefined);
+  });
+
+  test('drops a search when the pane navigates elsewhere while typedPath resolves', async () => {
+    const gate = Promise.withResolvers<string | undefined>();
+    let walked = 0;
+    let listed = 0;
+    const sides = new Sides();
+    const page = new CommanderPage();
+    const left = newPane(root);
+    const right = newPane(root);
+    sides.panes.set('1', { left, right, active: 'left' });
+    sides.shown.set(page, { tab: '1', watching: new Map() });
+    const sideSearch = new SideSearch(
+      {
+        platform: 'win32',
+        codePage: () => Promise.resolve('utf-8'),
+        settings: () => defaultSettings().tools.commander,
+        knownFolder: () => gate.promise,
+        searchWalker: {
+          walk: () => {
+            walked += 1;
+            return Promise.resolve({
+              folders: [],
+              rest: [],
+              walked: 0,
+              matched: 0,
+              failed: 0,
+              skippedOnline: 0,
+            });
+          },
+          close: () => {},
+        },
+      },
+      sides,
+      {
+        listed: () => Promise.resolve({ entries: [] }),
+        postListing: () => {},
+        list: () => {
+          listed += 1;
+          return Promise.resolve();
+        },
+        endFlat: () => {},
+        endSizing: () => {},
+        endDuplicates: () => {},
+        searchRead: () => {},
+        refuse: () => {},
+      },
+    );
+    const searching = sideSearch.search(page, {
+      type: 'search',
+      tab: '1',
+      side: 'left',
+      folder: 'shell:downloads',
+      search: searchOf({ names: { query: 'a', options: plainSearch } }),
+    });
+    left.folder = downloads;
+    left.asked += 1;
+    gate.resolve(at('work'));
+    await searching;
+    assert.strictEqual(listed, 0);
+    assert.strictEqual(walked, 0);
+    assert.strictEqual(left.search, undefined);
   });
 });

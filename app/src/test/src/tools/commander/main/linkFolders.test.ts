@@ -30,10 +30,11 @@ suite('Folders that lead elsewhere', () => {
       assert.deepStrictEqual(
         [
           await linkFolder(mounted),
+          await linkFolder(path.join(folder, 'MOUNTED')),
           await linkFolder(plain),
           await linkFolder(plain, true),
         ],
-        [true, false, false],
+        [true, true, false, false],
       );
     },
   );

@@ -1,6 +1,7 @@
 import {
   defaultRenameConfig,
   planAttributeChanges,
+  planDateChanges,
 } from '../shared/changeFiles';
 import { defaultImageConfig, planImageChanges } from '../shared/imagePlan';
 import { planRenames } from '../shared/renamePlan';
@@ -173,7 +174,11 @@ export function changeFilesActions({
         platform,
         !session.mediaLoading,
       );
-      if (plan.errorCount > 0 || plan.renameCount === 0) {
+      if (
+        plan.errorCount > 0 ||
+        plan.loadingCount > 0 ||
+        plan.renameCount === 0
+      ) {
         return;
       }
       const pairs = plan.items
@@ -264,12 +269,23 @@ export function changeFilesActions({
       if (session === undefined || session.progress !== undefined) {
         return;
       }
+      const action = dateActionOfForm(session.dates);
+      const plan = planDateChanges(
+        session.items,
+        session.dates.targets,
+        action,
+        session.dates.offsetMinutes,
+        session.mediaLoading,
+      );
+      if (plan.some((item) => item.status === 'loadingMedia')) {
+        return;
+      }
       post({
         type: 'applyChangeDates',
         tab: session.tab,
         relatives: session.items.map((item) => item.relative),
         targets: session.dates.targets,
-        action: dateActionOfForm(session.dates),
+        action,
         offsetMinutes: session.dates.offsetMinutes,
       });
     },

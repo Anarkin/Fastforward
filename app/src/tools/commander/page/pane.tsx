@@ -32,7 +32,12 @@ import { strings } from '../../../lib/shared/strings';
 import { paneKey, type PaneAct } from './paneKeys';
 import { actOnPane } from './paneActs';
 import { useTiles } from './paneTiles';
-import { iconSourceOf, type PaneItemProps, type PaneLook } from './paneItem';
+import {
+  iconSourceOf,
+  thumbnailSourceOf,
+  type PaneItemProps,
+  type PaneLook,
+} from './paneItem';
 import { PaneCanvas } from './paneCanvas';
 import { PanePointer } from './panePointer';
 import { LineSight } from './lineSight';
@@ -359,9 +364,13 @@ export function Pane({
       tileLookOf(row, state, look, dotHides),
     );
   };
+  const thumbnailSource = (index: number) => {
+    const row = rows[index];
+    return row === undefined ? undefined : thumbnailSourceOf(side, row, look);
+  };
   const thumbnailOf = (index: number) => {
     const row = rows[index];
-    const source = row === undefined ? undefined : sourceOf(index);
+    const source = thumbnailSource(index);
     return source === undefined || row?.entry === undefined
       ? undefined
       : tileThumbnailUrl(source, row.entry);
@@ -392,7 +401,7 @@ export function Pane({
                   thumbnails: tileThumbnails,
                   made: (index, made, pixelRatio) => {
                     const row = rows[index];
-                    const source = sourceOf(index);
+                    const source = thumbnailSource(index);
                     if (source !== undefined && row?.entry !== undefined) {
                       void actions.saveThumbnail(
                         source,

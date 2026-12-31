@@ -609,4 +609,45 @@ suite('changeFiles date and attribute planning', () => {
     assert.strictEqual(planned[0]?.changed, false);
     assert.strictEqual(planned[1]?.changed, true);
   });
+
+  test('marks media-dependent date shift and sync as loadingMedia while mediaLoading is true, while still planning set', () => {
+    const photo = {
+      relative: 'shot.jpg',
+      name: 'shot.jpg',
+      folder: false,
+      modified: new Date(2026, 5, 1, 12, 0, 0).getTime(),
+      media: { writeKind: 'image' as const },
+    };
+    const shifted = planDateChanges(
+      [photo],
+      { media: true, modified: true, created: false },
+      { kind: 'shift', days: 0, hours: 1, minutes: 0, seconds: 0 },
+      0,
+      true,
+    );
+    assert.strictEqual(shifted[0]?.status, 'loadingMedia');
+    assert.strictEqual(shifted[0]?.writeModified, false);
+
+    const synced = planDateChanges(
+      [photo],
+      { media: false, modified: true, created: false },
+      { kind: 'sync', source: 'media' },
+      0,
+      true,
+    );
+    assert.strictEqual(synced[0]?.status, 'loadingMedia');
+
+    const setNow = planDateChanges(
+      [photo],
+      { media: true, modified: true, created: false },
+      {
+        kind: 'set',
+        date: { year: 2026, month: 6, day: 1, hour: 12, minute: 0, second: 0 },
+        stepSeconds: 0,
+      },
+      0,
+      true,
+    );
+    assert.strictEqual(setNow[0]?.status, 'apply');
+  });
 });

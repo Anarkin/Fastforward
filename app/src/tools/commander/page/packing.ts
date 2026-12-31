@@ -27,8 +27,9 @@ function withoutTrailing(folder: string, platform: string | undefined): string {
 }
 
 export function folderPart(file: string, platform: string | undefined): string {
+  const trimmed = withoutTrailing(file, platform);
   return withoutTrailing(
-    file.slice(0, file.length - lastPart(file, platform).length),
+    trimmed.slice(0, trimmed.length - lastPart(trimmed, platform).length),
     platform,
   );
 }
@@ -43,9 +44,11 @@ export function archiveThere(
     return false;
   }
   const key = (each: string) => folderKey(each, platform);
+  const folderOf = (each: string) =>
+    key(platform === 'win32' ? each.replaceAll('\\', '/') : each);
   if (
-    key(folderPart(archive, platform)) !==
-    key(withoutTrailing(pane.folder, platform))
+    folderOf(folderPart(archive, platform)) !==
+    folderOf(withoutTrailing(pane.folder, platform))
   ) {
     return false;
   }
@@ -136,9 +139,11 @@ const sizePattern = /^(\d+(?:\.\d+)?)\s*([a-z]*)$/i;
 export function volumeBytesOf(text: string): number | undefined {
   const [, number, unit = ''] = sizePattern.exec(text.trim()) ?? [];
   const scale = units[unit === '' ? 'mb' : unit.toLowerCase()];
-  return number === undefined || scale === undefined
-    ? undefined
-    : Math.round(Number(number) * scale);
+  if (number === undefined || scale === undefined) {
+    return undefined;
+  }
+  const bytes = Math.round(Number(number) * scale);
+  return Number.isSafeInteger(bytes) ? bytes : undefined;
 }
 
 export const volumeSizes: readonly {
@@ -176,13 +181,17 @@ export function packProblem({
   readonly volume: string;
   readonly platform: string | undefined;
 }): Sentence | undefined {
-  if (archive.trim() === '') {
+  const trimmed = archive.trim();
+  if (trimmed === '') {
     return strings.commander.noArchive;
   }
-  if (!whole(archive.trim(), platform)) {
+  if (!whole(trimmed, platform)) {
     return strings.commander.archiveNotWhole;
   }
-  const named = nameProblem(lastPart(archive.trim(), platform), platform);
+  if (separatorsOf(platform).test(trimmed.at(-1) ?? '')) {
+    return strings.commander.noName;
+  }
+  const named = nameProblem(lastPart(trimmed, platform), platform);
   if (named !== undefined) {
     return named;
   }

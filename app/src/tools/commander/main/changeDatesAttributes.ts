@@ -32,10 +32,18 @@ export function actionableDatePlan(
   targets: DateTargets,
   action: DateAction,
   offsetMinutes: number,
+  mediaLoading = false,
 ): readonly DatePlanItem[] {
-  return planDateChanges(items, targets, action, offsetMinutes).filter(
-    isActionableDatePlanItem,
+  const plan = planDateChanges(
+    items,
+    targets,
+    action,
+    offsetMinutes,
+    mediaLoading,
   );
+  return plan.some((item) => item.status === 'loadingMedia')
+    ? []
+    : plan.filter(isActionableDatePlanItem);
 }
 
 export async function runChangeDates(options: {

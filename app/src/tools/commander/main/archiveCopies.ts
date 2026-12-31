@@ -11,14 +11,15 @@ import { archiveJob } from './archiveJobs';
 import type { Transfers } from './transfers';
 import { type Pane, type ShownPane, type Sides } from './sides';
 import { ArchiveUpdateAsks } from './archiveUpdateAsks';
-import { listedIn } from './listedEntries';
 import { archiveItems } from './archiveItems';
+import { folderKey } from '../shared/paths';
 import { itemsAt, itemsNamed } from './archiveFiles';
 import { archiveEncrypted } from './archiveChanges';
 import type { ArchiveAccess, OpenedArchive } from './archives';
 import type { ArchivePasswords } from './archivePasswords';
 
 export interface ArchiveCopiesAccess {
+  readonly platform?: NodeJS.Platform;
   readonly archives?: ArchiveAccess;
   readonly viewedCopies?: string | undefined;
   readonly watch: WatchFolder;
@@ -360,7 +361,11 @@ export class ArchiveCopies {
     }
   }
 
-  private editedCopyOf(folder: string, name: string): string | undefined {
+  private editedCopyOf(
+    folder: string,
+    name: string,
+    caseInsensitive = false,
+  ): string | undefined {
     const wanted = this.entryOf(folder, name);
     if (wanted === undefined) {
       return undefined;
@@ -371,17 +376,29 @@ export class ArchiveCopies {
       .flatMap((open) =>
         open.tool === 'editor' && open.root !== undefined ? [open.root] : [],
       );
+    const openCopies: { readonly copy: string; readonly entry: string }[] = [];
     for (const [copy, edited] of this.editedCopies) {
-      if (
-        [edited.archive.file, ...edited.inner, path.basename(copy)].join(
-          '/',
-        ) === wanted &&
-        editedRoots.some((root) => sameRoot(root, copy))
-      ) {
+      if (!editedRoots.some((root) => sameRoot(root, copy))) {
+        continue;
+      }
+      const entry = [
+        edited.archive.file,
+        ...edited.inner,
+        path.basename(copy),
+      ].join('/');
+      if (entry === wanted) {
         return copy;
       }
+      openCopies.push({ copy, entry });
     }
-    return undefined;
+    if (!caseInsensitive) {
+      return undefined;
+    }
+    const platform = this.access.platform ?? process.platform;
+    const wantedKey = folderKey(wanted, platform);
+    return openCopies.find(
+      ({ entry }) => folderKey(entry, platform) === wantedKey,
+    )?.copy;
   }
 
   async editInArchive(
@@ -444,18 +461,6 @@ export class ArchiveCopies {
     shown: ShownPane,
     name: string,
   ): Promise<void> {
-    const existing = listedIn(shown.pane, name);
-    if (existing !== undefined) {
-      if (!existing.folder) {
-        await this.editInArchive(page, shown, name);
-      }
-      return;
-    }
-    const editedCopy = this.editedCopyOf(shown.pane.folder, name);
-    if (editedCopy !== undefined) {
-      await this.host.shell().openEdit(page, editedCopy);
-      return;
-    }
     const { archives, viewedCopies } = this.access;
     const inside = archives?.within(shown.pane.folder);
     if (
@@ -463,6 +468,28 @@ export class ArchiveCopies {
       inside === undefined ||
       viewedCopies === undefined
     ) {
+      return;
+    }
+    const platform = this.access.platform ?? process.platform;
+    const wanted = folderKey(name, platform);
+    const entries = inside.archive.tree.entries(inside.inner);
+    const existing =
+      entries?.find((entry) => entry.name === name) ??
+      entries?.find((entry) => folderKey(entry.name, platform) === wanted);
+    if (existing !== undefined) {
+      if (existing.folder) {
+        this.host.refuse(
+          page,
+          strings.editor.folder(path.join(shown.pane.folder, existing.name)),
+        );
+      } else {
+        await this.editInArchive(page, shown, existing.name);
+      }
+      return;
+    }
+    const editedCopy = this.editedCopyOf(shown.pane.folder, name, true);
+    if (editedCopy !== undefined) {
+      await this.host.shell().openEdit(page, editedCopy);
       return;
     }
     const refusal = archives.unchangeable(inside.archive);

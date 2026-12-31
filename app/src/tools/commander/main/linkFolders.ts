@@ -7,13 +7,15 @@ export type LinkFolder = (
 ) => Promise<boolean>;
 
 async function listedAsLinkIn(item: string): Promise<boolean> {
-  const name = path.basename(item);
+  const base = path.basename(item);
+  const target = base.toLowerCase();
   const entries = await fs.promises
     .readdir(path.dirname(item), { withFileTypes: true })
     .catch(() => []);
-  return (
-    entries.find((entry) => entry.name === name)?.isSymbolicLink() ?? false
-  );
+  const matched =
+    entries.find((entry) => entry.name === base) ??
+    entries.find((entry) => entry.name.toLowerCase() === target);
+  return matched?.isSymbolicLink() ?? false;
 }
 
 const realOf = (item: string) =>

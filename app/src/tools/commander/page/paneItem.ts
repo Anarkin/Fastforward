@@ -47,6 +47,19 @@ export function iconSourceOf(
     : { tab, side, folder, name: row.key };
 }
 
+export function thumbnailSourceOf(
+  side: Side,
+  row: Row,
+  { tab, folder }: Pick<PaneLook, 'tab' | 'folder'>,
+): IconSource | undefined {
+  return tab === undefined ||
+    folder === undefined ||
+    row.entry === undefined ||
+    row.entry.folder
+    ? undefined
+    : { tab, side, folder, name: row.key };
+}
+
 interface Pressed extends Click {
   readonly detail: number;
   readonly clientX: number;

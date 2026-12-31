@@ -122,8 +122,9 @@ function ChangeFilesDialog() {
             datesForm.targets,
             dateActionOfForm(datesForm),
             datesForm.offsetMinutes,
+            mediaLoading,
           ),
-    [activeTab, datesForm, items],
+    [activeTab, datesForm, items, mediaLoading],
   );
 
   const attributePlan = useMemo(
@@ -155,11 +156,18 @@ function ChangeFilesDialog() {
   const { commander } = strings;
   const renameApplyCount = renamePlan?.renameCount ?? 0;
   const renameCanApply =
-    !busy && (renamePlan?.errorCount ?? 0) === 0 && renameApplyCount > 0;
+    !busy &&
+    (renamePlan?.errorCount ?? 0) === 0 &&
+    (renamePlan?.loadingCount ?? 0) === 0 &&
+    renameApplyCount > 0;
 
+  const datesLoadingCount = datePlan.filter(
+    (item) => item.status === 'loadingMedia',
+  ).length;
   const datesApplyCount = datePlan.filter(isActionableDatePlanItem).length;
-  const datesSkippedCount = datePlan.length - datesApplyCount;
-  const datesCanApply = !busy && datesApplyCount > 0;
+  const datesSkippedCount =
+    datePlan.length - datesApplyCount - datesLoadingCount;
+  const datesCanApply = !busy && datesLoadingCount === 0 && datesApplyCount > 0;
 
   const attributesChangedCount = attributePlan.filter(
     (item) => item.changed,

@@ -487,6 +487,7 @@ export class ChangeCommands {
       targets,
       message.action,
       message.offsetMinutes,
+      session.mediaPending,
     );
     if (actionable.length === 0) {
       return;

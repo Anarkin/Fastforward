@@ -295,4 +295,139 @@ suite('Commander ChangeCommands rename close and reopen races', () => {
 
     assert.strictEqual(page.of('changeFilesOpened').length, 1);
   });
+
+  test('blocks media-dependent applyDates while loading, allows readonly-media shift, and applies after media finishes', async () => {
+    const folder = makeTempDir();
+    const photo = path.join(folder, 'shot.jpg');
+    const clip = path.join(folder, 'clip.mkv');
+    fs.writeFileSync(photo, Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+    fs.writeFileSync(clip, Buffer.from([0x1a, 0x45, 0xdf, 0xa3]));
+    const originalMtime = new Date(2026, 5, 1, 12, 0, 0);
+    fs.utimesSync(photo, originalMtime, originalMtime);
+    fs.utimesSync(clip, originalMtime, originalMtime);
+
+    const mediaGate = Promise.withResolvers<void>();
+    const sides = new Sides();
+    const page = new CommanderPage();
+    const { shell, settled } = fakeShell(page);
+    const left = newPane(folder);
+    const right = newPane(folder);
+    left.entries = [
+      {
+        name: 'shot.jpg',
+        folder: false,
+        link: false,
+        hidden: false,
+        size: 4,
+        modified: originalMtime.getTime(),
+      },
+      {
+        name: 'clip.mkv',
+        folder: false,
+        link: false,
+        hidden: false,
+        size: 4,
+        modified: originalMtime.getTime(),
+      },
+    ];
+    sides.panes.set('t1', { left, right, active: 'left' });
+    sides.shown.set(page, { tab: 't1', watching: new Map() });
+
+    let wroteMedia = 0;
+    const commands = new ChangeCommands(
+      {
+        platform: process.platform,
+        store: new FakeStore(),
+        mediaMetadata: {
+          read: async () => {
+            await mediaGate.promise;
+            return new Map([
+              [
+                photo,
+                {
+                  writeKind: 'image' as const,
+                  date: {
+                    year: 2026,
+                    month: 6,
+                    day: 1,
+                    hour: 10,
+                    minute: 0,
+                    second: 0,
+                  },
+                },
+              ],
+            ]);
+          },
+          writeDate: () => {
+            wroteMedia += 1;
+            return Promise.resolve();
+          },
+          copyMetadata: () => Promise.resolve(),
+        },
+      },
+      sides,
+      {
+        shell: () => shell,
+        list: () => Promise.resolve(),
+        renameSearched: () => {},
+      },
+    );
+
+    await commands.open(page, {
+      type: 'openChangeFiles',
+      tab: 't1',
+      side: 'left',
+      folder,
+      names: ['shot.jpg', 'clip.mkv'],
+      initialTab: 'dates',
+    });
+
+    await commands.applyDates(page, {
+      type: 'applyChangeDates',
+      tab: 't1',
+      relatives: ['shot.jpg'],
+      targets: { media: true, modified: true, created: false },
+      action: { kind: 'shift', days: 0, hours: 2, minutes: 0, seconds: 0 },
+      offsetMinutes: 0,
+    });
+    await commands.applyDates(page, {
+      type: 'applyChangeDates',
+      tab: 't1',
+      relatives: ['shot.jpg'],
+      targets: { media: false, modified: true, created: false },
+      action: { kind: 'sync', source: 'media' },
+      offsetMinutes: 0,
+    });
+    assert.strictEqual(
+      Math.trunc(fs.statSync(photo).mtimeMs / 1000),
+      Math.trunc(originalMtime.getTime() / 1000),
+    );
+    assert.strictEqual(wroteMedia, 0);
+
+    await commands.applyDates(page, {
+      type: 'applyChangeDates',
+      tab: 't1',
+      relatives: ['clip.mkv'],
+      targets: { media: true, modified: true, created: false },
+      action: { kind: 'shift', days: 0, hours: 2, minutes: 0, seconds: 0 },
+      offsetMinutes: 0,
+    });
+    assert.strictEqual(
+      Math.trunc(fs.statSync(clip).mtimeMs / 1000),
+      Math.trunc((originalMtime.getTime() + 2 * 3600 * 1000) / 1000),
+    );
+
+    mediaGate.resolve();
+    await settled();
+    await commands.applyDates(page, {
+      type: 'applyChangeDates',
+      tab: 't1',
+      relatives: ['shot.jpg'],
+      targets: { media: true, modified: true, created: false },
+      action: { kind: 'shift', days: 0, hours: 2, minutes: 0, seconds: 0 },
+      offsetMinutes: 0,
+    });
+    assert.strictEqual(wroteMedia, 1);
+    commands.closeTab('t1');
+  });
 });

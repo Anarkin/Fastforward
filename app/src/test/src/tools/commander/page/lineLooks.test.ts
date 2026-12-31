@@ -2,7 +2,7 @@ import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import { fileColorsOf } from '../../../../../lib/page/fileColors';
 import { formatDate } from '../../../../../lib/page/dates';
-import { noFilter } from '../../../../../lib/shared/filter';
+import { noFilter, searchFilter } from '../../../../../lib/shared/filter';
 import {
   flatRowOf,
   parentRow,
@@ -144,5 +144,32 @@ suite('Commander lines', () => {
 
   test('shows the name of a file under the side without the folder it is in, so the names line up', () => {
     assert.strictEqual(look(flatRowOf(entry('a.txt'), 'sub/')).name, 'a');
+  });
+
+  test('highlights dot-spanning queries and regex anchors against the full filename', () => {
+    const dotFilter = plainFilter('.txt');
+    const dotLook = look(rowOf('notes.txt'), {}, { filter: dotFilter });
+    assert.deepStrictEqual(dotLook.nameFound, []);
+    assert.deepStrictEqual(dotLook.extensionFound, [{ start: 0, end: 3 }]);
+
+    const spanFilter = plainFilter('tes.t');
+    const spanLook = look(rowOf('notes.txt'), {}, { filter: spanFilter });
+    assert.deepStrictEqual(spanLook.nameFound, [{ start: 2, end: 5 }]);
+    assert.deepStrictEqual(spanLook.extensionFound, [{ start: 0, end: 1 }]);
+
+    const dupRow = flatRowOf(entry('foo.foo'), '');
+    const anchorLook = look(
+      dupRow,
+      {},
+      {
+        filter: searchFilter('^foo', {
+          caseSensitive: false,
+          wholeWord: false,
+          regex: true,
+        }),
+      },
+    );
+    assert.deepStrictEqual(anchorLook.nameFound, [{ start: 0, end: 3 }]);
+    assert.deepStrictEqual(anchorLook.extensionFound, []);
   });
 });

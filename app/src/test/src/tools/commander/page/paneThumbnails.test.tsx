@@ -306,4 +306,132 @@ suite('Commander thumbnails', () => {
       Object.assign(globalThis, saved);
     }
   });
+
+  test('wires thumbnailSourceOf in Pane for online-only and archive images while keeping iconSourceOf undefined', async () => {
+    const { iconSourceOf, thumbnailSourceOf } =
+      await import('../../../../../tools/commander/page/paneItem');
+    const onlineEntry = {
+      name: 'cloud.png',
+      folder: false,
+      link: false,
+      hidden: false,
+      online: true as const,
+      size: 100,
+      modified: 0,
+    };
+    const onlineRow = {
+      key: 'cloud.png',
+      base: 'cloud',
+      extension: 'png',
+      repository: false,
+      entry: onlineEntry,
+    };
+    const localLook = { tab: '1', folder: '/cloud', archive: undefined };
+    assert.strictEqual(iconSourceOf('left', onlineRow, localLook), undefined);
+    assert.deepStrictEqual(thumbnailSourceOf('left', onlineRow, localLook), {
+      tab: '1',
+      side: 'left',
+      folder: '/cloud',
+      name: 'cloud.png',
+    });
+
+    const archiveEntry = {
+      name: 'pic.jpg',
+      folder: false,
+      link: false,
+      hidden: false,
+      size: 100,
+      modified: 0,
+    };
+    const archiveRow = {
+      key: 'pic.jpg',
+      base: 'pic',
+      extension: 'jpg',
+      repository: false,
+      entry: archiveEntry,
+    };
+    const archiveLook = {
+      tab: '1',
+      folder: '/a.zip',
+      archive: '/a.zip',
+    };
+    assert.strictEqual(
+      iconSourceOf('left', archiveRow, archiveLook),
+      undefined,
+    );
+    assert.deepStrictEqual(thumbnailSourceOf('left', archiveRow, archiveLook), {
+      tab: '1',
+      side: 'left',
+      folder: '/a.zip',
+      name: 'pic.jpg',
+    });
+
+    const dom = new JSDOM('<!doctype html><main></main>');
+    const globals = {
+      window: dom.window,
+      document: dom.window.document,
+      Element: dom.window.Element,
+      HTMLElement: dom.window.HTMLElement,
+      ResizeObserver: class {
+        observe(): void {}
+        unobserve(): void {}
+        disconnect(): void {}
+      },
+      IS_REACT_ACT_ENVIRONMENT: true,
+    };
+    const saved = Object.fromEntries(
+      Object.keys(globals).map((name) => [name, Reflect.get(globalThis, name)]),
+    );
+    Object.assign(globalThis, globals);
+    try {
+      const { createRoot } = await import('react-dom/client');
+      const main = dom.window.document.querySelector('main');
+      assert.ok(main);
+      const root = createRoot(main);
+      const archivePane: PaneView = {
+        folder: '/a.zip',
+        archive: '/a.zip',
+        hidden: [],
+        entries: [archiveEntry],
+        parent: true,
+        back: false,
+        forward: false,
+        elevated: false,
+        sort,
+        rows: rowsOf([archiveEntry], false, true, sort),
+        selected: 'pic.jpg',
+        marked: new Set(),
+        repositories: new Set(),
+        counting: 0,
+      };
+      const store = createCommanderStore(noop, {
+        view: {
+          ...emptyView,
+          tab: '1',
+          active: 'left',
+          layouts: { left: 'thumbnails', right: 'details' },
+          panes: { left: archivePane, right: undefined },
+        },
+      });
+      filled.length = 0;
+      await act(async () => {
+        renderIn(
+          root,
+          <CommanderStore value={store}>
+            <Pane
+              side="left"
+              driveTrigger={null}
+              bookmarkTrigger={null}
+              resizer={null}
+            />
+          </CommanderStore>,
+        );
+      });
+      const latest = filled.at(-1);
+      assert.ok(Array.isArray(latest) && latest.length === 1);
+      await act(async () => root.unmount());
+    } finally {
+      Object.assign(globalThis, saved);
+    }
+  });
 });

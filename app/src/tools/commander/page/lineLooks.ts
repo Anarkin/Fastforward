@@ -60,6 +60,11 @@ export function lineLookOf(
   const folder = entry === undefined || entry.folder;
   const repository = !gitMissing && row.repository;
   const shift = folder ? 1 : 0;
+  const full = entry?.name ?? row.base;
+  const found = filterRanges(full, filter);
+  const nameEnd = row.base.length;
+  const extensionStart = nameEnd + 1;
+  const extensionEnd = extensionStart + row.extension.length;
   return {
     key: row.key,
     classes: [
@@ -76,11 +81,21 @@ export function lineLookOf(
       entry?.modified === undefined
         ? ''
         : formatDate(entry.modified, dateFormat),
-    nameFound: filterRanges(row.base, filter).map(({ start, end }) => ({
-      start: start + shift,
-      end: end + shift,
-    })),
-    extensionFound: repository ? [] : filterRanges(row.extension, filter),
+    nameFound: found.flatMap(({ start, end }) => {
+      const from = Math.max(start, 0);
+      const to = Math.min(end, nameEnd);
+      return from < to ? [{ start: from + shift, end: to + shift }] : [];
+    }),
+    extensionFound:
+      repository || row.extension === ''
+        ? []
+        : found.flatMap(({ start, end }) => {
+            const from = Math.max(start, extensionStart);
+            const to = Math.min(end, extensionEnd);
+            return from < to
+              ? [{ start: from - extensionStart, end: to - extensionStart }]
+              : [];
+          }),
     counting: entry?.counting === true,
     repository,
   };

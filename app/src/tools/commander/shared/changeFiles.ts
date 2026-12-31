@@ -258,6 +258,7 @@ export interface ChangeProgress {
 
 type DatePlanStatus =
   | 'apply'
+  | 'loadingMedia'
   | 'readOnlyMedia'
   | 'noMediaSupport'
   | 'missingSource'
@@ -328,6 +329,7 @@ export function planDateChanges(
   targets: DateTargets,
   action: DateAction,
   offsetMinutes: number,
+  mediaLoading = false,
 ): readonly DatePlanItem[] {
   const anyTarget = targets.media || targets.modified || targets.created;
   return files.map((file, index): DatePlanItem => {
@@ -348,6 +350,21 @@ export function planDateChanges(
       !file.folder &&
       file.symlink !== true &&
       (writeKind === 'image' || writeKind === 'video');
+    if (
+      mediaLoading &&
+      ((action.kind === 'shift' && targets.media && mediaWritable) ||
+        (action.kind === 'sync' && action.source === 'media'))
+    ) {
+      return {
+        relative: file.relative,
+        currentDate,
+        newDate: undefined,
+        writeMedia: false,
+        writeModified: false,
+        writeCreated: false,
+        status: 'loadingMedia',
+      };
+    }
     let computed: DateParts | undefined;
     let shiftAllowsMedia = true;
     if (action.kind === 'set') {

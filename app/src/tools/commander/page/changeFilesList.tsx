@@ -151,6 +151,13 @@ function RenameTargetCell({
 
 function DateTargetCell({ item }: { readonly item: DatePlanItem }) {
   const { commander } = strings;
+  if (item.status === 'loadingMedia') {
+    return (
+      <span className="change-cell-unchanged">
+        {commander.changeLoadingMedia}
+      </span>
+    );
+  }
   if (item.status === 'invalidDate') {
     return (
       <span className="change-status-error">{commander.changeInvalidDate}</span>
@@ -372,6 +379,8 @@ function renameTargetTip(item: RenamePlanItem): Sentence | undefined {
 function dateTargetTip(item: DatePlanItem): string {
   const { commander } = strings;
   switch (item.status) {
+    case 'loadingMedia':
+      return commander.changeLoadingMedia;
     case 'invalidDate':
       return commander.changeInvalidDate;
     case 'missingSource':

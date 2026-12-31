@@ -387,6 +387,7 @@ export interface RenamePlanItem {
 export interface RenamePlan {
   readonly items: readonly RenamePlanItem[];
   readonly renameCount: number;
+  readonly loadingCount: number;
   readonly warningCount: number;
   readonly errorCount: number;
   readonly badPattern: boolean;
@@ -470,6 +471,7 @@ export function planRenames(
         status: 'badPattern',
       })),
       renameCount: 0,
+      loadingCount: 0,
       warningCount: 0,
       errorCount: draft.length,
       badPattern: true,
@@ -548,11 +550,13 @@ export function planRenames(
   }
 
   let renameCount = 0;
+  let loadingCount = 0;
   let warningCount = 0;
   let errorCount = 0;
 
   const items: RenamePlanItem[] = draft.map((entry, index) => {
     if (entry.loadingMedia) {
+      loadingCount++;
       return {
         relative: entry.file.relative,
         currentName: entry.file.name,
@@ -627,6 +631,7 @@ export function planRenames(
   return {
     items,
     renameCount,
+    loadingCount,
     warningCount,
     errorCount,
     badPattern: false,

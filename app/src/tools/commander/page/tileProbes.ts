@@ -94,7 +94,7 @@ export function tileLooksOf(
       `<span class="commander-check" data-check><span class="check-box" data-box></span></span>` +
       `<div class="commander-thumbnail" data-thumbnail><span class="commander-icon" data-slot><span class="system-icon" data-system></span></span></div>` +
       `<div class="commander-tile-name" data-name><span data-part><span class="commander-tile-base">a<span data-baseline></span></span></span></div>` +
-      `<div class="commander-tile-size" data-size>1</div>` +
+      `<div class="commander-tile-size counting" data-size>1</div>` +
       `<div class="commander-tile-date" data-date>a</div>` +
       `</div><span data-ring></span>`,
   );

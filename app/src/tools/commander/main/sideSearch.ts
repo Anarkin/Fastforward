@@ -124,16 +124,28 @@ export class SideSearch {
       return;
     }
     const trimmed = folder.trim();
-    const target =
-      trimmed === '' || trimmed === shown.pane.folder
-        ? shown.pane.folder
-        : await typedPath(trimmed, shown.pane.folder, {
-            paths: path,
-            platform: this.access.platform,
-            home: this.access.home,
-            variable: this.access.variable ?? (() => undefined),
-            knownFolder: this.access.knownFolder,
-          });
+    let target: string | undefined;
+    if (trimmed === '' || trimmed === shown.pane.folder) {
+      target = shown.pane.folder;
+    } else {
+      const initialFolder = shown.pane.folder;
+      const initialAsked = shown.pane.asked;
+      target = await typedPath(trimmed, initialFolder, {
+        paths: path,
+        platform: this.access.platform,
+        home: this.access.home,
+        variable: this.access.variable ?? (() => undefined),
+        knownFolder: this.access.knownFolder,
+      });
+      shown = this.sides.shownPane(page, tab, side);
+      if (
+        shown === undefined ||
+        shown.pane.folder !== initialFolder ||
+        shown.pane.asked !== initialAsked
+      ) {
+        return;
+      }
+    }
     if (target === undefined) {
       return;
     }
@@ -470,7 +482,8 @@ export class SideSearch {
       while (
         pending.length > 0 &&
         !active.controller.signal.aborted &&
-        pane.search === active
+        pane.search === active &&
+        this.sides.panes.get(tab)?.[side] === pane
       ) {
         const stepped = await walker.walk(
           {
@@ -481,7 +494,11 @@ export class SideSearch {
           },
           active.controller.signal,
         );
-        if (pane.search !== active) {
+        if (
+          pane.search !== active ||
+          this.sides.panes.get(tab)?.[side] !== pane
+        ) {
+          active.controller.abort();
           return;
         }
         for (const { under, entries } of stepped.folders) {

@@ -660,4 +660,30 @@ suite('renamePlan', () => {
     assert.strictEqual(remap('ab/one.txt'), 'ab/one.txt');
     assert.strictEqual(remap('a'), 'z');
   });
+
+  test('tracks loadingCount when media-dependent renames include pending loadingMedia rows', () => {
+    const plan = planRenames(
+      [
+        {
+          relative: 'ready.jpg',
+          name: 'ready.jpg',
+          folder: false,
+          media: { writeKind: 'image', width: 1000, height: 800 },
+        },
+        {
+          relative: 'pending.heic',
+          name: 'pending.heic',
+          folder: false,
+          media: { writeKind: 'readonly' },
+        },
+      ],
+      '/photos',
+      { ...defaultRenameConfig, template: '[media.width]_[name][.ext]' },
+      'linux',
+      false,
+    );
+    assert.strictEqual(plan.renameCount, 1);
+    assert.strictEqual(plan.loadingCount, 1);
+    assert.strictEqual(plan.items[1]?.status, 'loadingMedia');
+  });
 });

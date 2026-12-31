@@ -1,10 +1,13 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
+import { strings } from '../../../../../lib/shared/strings';
 import {
   archiveFor,
+  archiveThere,
   folderPart,
   lastPart,
   namedPart,
+  packProblem,
   volumeBytesOf,
   volumeSizes,
   withFormat,
@@ -125,6 +128,65 @@ suite('Packing on the page', () => {
         ['4092 MB', 4_290_772_992],
         ['4480 MB', 4_697_620_480],
       ],
+    );
+  });
+
+  test('rejects unsafe volume sizes, trailing separators in archive paths, and matches Windows forward-slash archive paths', () => {
+    assert.strictEqual(volumeBytesOf('10000000 GB'), undefined);
+    assert.strictEqual(
+      packProblem({
+        archive: '/backup/code.zip',
+        format: 'zip',
+        password: '',
+        splitting: true,
+        volume: '10000000 GB',
+        platform: 'linux',
+      }),
+      strings.commander.volumeUnread,
+    );
+    assert.strictEqual(
+      packProblem({
+        archive: '/backup/code.zip/',
+        format: 'zip',
+        password: '',
+        splitting: false,
+        volume: '',
+        platform: 'linux',
+      }),
+      strings.commander.noName,
+    );
+    assert.strictEqual(folderPart('/backup/code.zip/', 'linux'), '/backup');
+    assert.strictEqual(
+      archiveThere(
+        {
+          folder: 'D:\\out',
+          parent: true,
+          hidden: [],
+          entries: [
+            {
+              name: 'code.zip',
+              folder: false,
+              link: false,
+              hidden: false,
+              size: 10,
+              modified: 0,
+            },
+          ],
+          rows: [],
+          selected: undefined,
+          marked: new Set(),
+          sort: { column: 'name', descending: false, groupByColor: false },
+          repositories: new Set(),
+          counting: 0,
+          back: false,
+          forward: false,
+          elevated: false,
+        },
+        'D:/out/code.zip',
+        false,
+        'win32',
+      ),
+      true,
     );
   });
 });
