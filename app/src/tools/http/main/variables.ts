@@ -465,7 +465,12 @@ export function resolveRequest(
   env: VariableEnvironment = {},
   literalFiles?: ReadonlySet<string>,
 ): ResolvedRequest {
-  const resolve = (text: string) => resolveText(text, draft.variables, env);
+  const variables = buildVariableMap(draft.variables);
+  const budget: ExpansionBudget = { steps: 0, chars: 0 };
+  const resolve = (text: string) =>
+    text.includes('{{')
+      ? expandString(text, variables, new Set(), env, budget)
+      : text;
   let url = resolveUrlTemplate(draft.url.trim(), resolve);
 
   const headers: ResolvedHeader[] = draft.headers
@@ -533,11 +538,13 @@ export function resolveRequest(
 
   let body: ResolvedBody = { kind: 'none' };
   if (draft.body.kind === 'urlencoded') {
-    const resolvedRows: KeyValueRow[] = draft.body.urlencoded.map((row) => ({
-      ...row,
-      name: resolve(row.name),
-      value: resolve(row.value),
-    }));
+    const resolvedRows: KeyValueRow[] = draft.body.urlencoded
+      .filter((row) => row.enabled)
+      .map((row) => ({
+        ...row,
+        name: resolve(row.name),
+        value: resolve(row.value),
+      }));
     const serialized = serializePairs(resolvedRows, false);
     body = { kind: 'bytes', bytes: Buffer.from(serialized, 'utf8') };
     if (!hasHeader(headers, 'content-type')) {

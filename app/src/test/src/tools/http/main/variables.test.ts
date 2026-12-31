@@ -397,4 +397,74 @@ suite('HTTP variable and dynamic token resolution', () => {
     assert.strictEqual(resolved.body.parts[0]?.fileName, 'photo.png');
     assert.strictEqual(resolved.body.parts[1]?.fileName, undefined);
   });
+
+  test('shares a single expansion budget across resolveRequest and ignores disabled urlencoded rows', () => {
+    const big = '&'.repeat(65_000);
+    const medium = '{{v0}}'.repeat(15);
+    const resolved = resolveRequest({
+      ...emptyRequestDraft(),
+      url: `https://example.com/?q=${'{{v1}}'.repeat(40)}`,
+      headers: [
+        { id: 'h1', enabled: true, name: 'X-One', value: '{{v1}}' },
+        { id: 'h2', enabled: true, name: 'X-Two', value: '{{v1}}' },
+      ],
+      body: {
+        kind: 'urlencoded',
+        rawFormat: 'text',
+        urlencoded: [
+          { id: 'u1', enabled: false, name: 'skip', value: '{{v1}}' },
+          { id: 'u2', enabled: true, name: 'keep', value: '{{v1}}' },
+        ],
+        multipart: [],
+      },
+      variables: [
+        { id: 'v0', enabled: true, name: 'v0', value: big },
+        { id: 'v1', enabled: true, name: 'v1', value: medium },
+      ],
+    });
+    const totalChars =
+      resolved.url.length +
+      resolved.headers.reduce((n, h) => n + h.name.length + h.value.length, 0) +
+      (resolved.body.kind === 'bytes' ? resolved.body.bytes.length : 0);
+    assert.ok(totalChars < 5_000_000, String(totalChars));
+
+    let uuidCalls = 0;
+    const urlencodedResolved = resolveRequest(
+      {
+        ...emptyRequestDraft(),
+        url: 'https://example.com/form',
+        body: {
+          kind: 'urlencoded',
+          rawFormat: 'text',
+          urlencoded: [
+            {
+              id: 'u1',
+              enabled: false,
+              name: 'skip',
+              value: '{{$uuid}}{{v1}}',
+            },
+            { id: 'u2', enabled: true, name: 'keep', value: '{{ok}}' },
+          ],
+          multipart: [],
+        },
+        variables: [
+          { id: 'v0', enabled: true, name: 'v0', value: big },
+          { id: 'v1', enabled: true, name: 'v1', value: medium },
+          { id: 'ok', enabled: true, name: 'ok', value: 'yes' },
+        ],
+      },
+      {
+        uuid: () => {
+          uuidCalls += 1;
+          return 'id-1';
+        },
+      },
+    );
+    assert.strictEqual(uuidCalls, 0);
+    assert.strictEqual(urlencodedResolved.body.kind, 'bytes');
+    assert.strictEqual(
+      urlencodedResolved.body.bytes.toString('utf8'),
+      'keep=yes',
+    );
+  });
 });

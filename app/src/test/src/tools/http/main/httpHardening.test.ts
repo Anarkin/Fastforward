@@ -7,9 +7,14 @@ import {
   type Tab,
 } from '../../../../../shell/main/toolContract';
 import { formatPrettyBytes } from '../../../../../tools/http/main/formatting';
+import {
+  draftExceedsBudget,
+  encodingFromContentType,
+} from '../../../../../tools/http/main/sessionDrafts';
 import { HttpTool } from '../../../../../tools/http/main/tool';
 import { createHttpStore } from '../../../../../tools/http/page/store';
 import { defaultUiView } from '../../../../../tools/http/page/tabView';
+import { emptyRequestDraft } from '../../../../../tools/http/shared/model';
 import type { HttpToWebview } from '../../../../../tools/http/shared/protocol';
 
 suite('HTTP hardening regressions', () => {
@@ -190,5 +195,38 @@ suite('HTTP hardening regressions', () => {
       '<root>\n  <item expr="a > b" note=\'c > d\'>ok</item>\n</root>',
     );
     assert.strictEqual(defaultUiView.leftShare, 0.5);
+  });
+
+  test('ignores Object.prototype keys in encodingFromContentType and aligns draftExceedsBudget with decodeRequestDraft', () => {
+    assert.strictEqual(
+      encodingFromContentType('text/plain; charset=constructor'),
+      undefined,
+    );
+    assert.strictEqual(
+      encodingFromContentType('text/plain; charset=__proto__'),
+      undefined,
+    );
+    assert.strictEqual(
+      encodingFromContentType('text/plain; charset=latin1'),
+      'windows-1252',
+    );
+
+    const tooManyRows = {
+      ...emptyRequestDraft(),
+      params: Array.from({ length: 1001 }, (_, i) => ({
+        id: String(i),
+        enabled: true,
+        name: `k${i}`,
+        value: 'v',
+      })),
+    };
+    assert.strictEqual(draftExceedsBudget(tooManyRows), true);
+
+    const tooLongTitle = {
+      ...emptyRequestDraft(),
+      title: 't'.repeat(2049),
+    };
+    assert.strictEqual(draftExceedsBudget(tooLongTitle), true);
+    assert.strictEqual(draftExceedsBudget(emptyRequestDraft()), false);
   });
 });

@@ -109,7 +109,7 @@ export type RequestDraft = {
 export const defaultTimeoutMs = 30_000;
 export const maxTimeoutMs = 3_600_000;
 export const maxDraftTextLength = 10 * 1024 * 1024;
-export const maxTotalDraftChars = 12 * 1024 * 1024;
+const maxTotalDraftChars = 12 * 1024 * 1024;
 const maxFieldLength = 64 * 1024;
 const maxTableRows = 1000;
 

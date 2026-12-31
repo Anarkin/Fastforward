@@ -8,10 +8,9 @@ import { messageOf } from '../../../lib/shared/errors';
 import { strings } from '../../../lib/shared/strings';
 import type { Page, ShellAccess } from '../../../shell/main/toolContract';
 import {
+  decodeRequestDraft,
   maxDraftTextLength,
-  maxTotalDraftChars,
   withoutFile,
-  type KeyValueRow,
   type RequestDraft,
   type RequestOptions,
 } from '../shared/model';
@@ -85,40 +84,40 @@ export function sessionViewOf<
   };
 }
 
-const charsetAliases: Readonly<Record<string, TextEncoding>> = {
-  utf8: 'utf-8',
-  'us-ascii': 'utf-8',
-  ascii: 'utf-8',
-  latin1: 'windows-1252',
-  'iso-8859-1': 'windows-1252',
-  iso88591: 'windows-1252',
-  cp1252: 'windows-1252',
-  cp1250: 'windows-1250',
-  cp1251: 'windows-1251',
-  cp1253: 'windows-1253',
-  cp1254: 'windows-1254',
-  cp1255: 'windows-1255',
-  cp1256: 'windows-1256',
-  cp1257: 'windows-1257',
-  cp1258: 'windows-1258',
-  cp874: 'windows-874',
-  'tis-620': 'windows-874',
-  'iso-8859-11': 'windows-874',
-  'utf-16': 'utf-16le',
-  cp866: 'ibm866',
-  '866': 'ibm866',
-  mac: 'macintosh',
-  'x-mac-roman': 'macintosh',
-  latin2: 'iso-8859-2',
-  latin3: 'iso-8859-3',
-  latin4: 'iso-8859-4',
-  cyrillic: 'iso-8859-5',
-  arabic: 'iso-8859-6',
-  greek: 'iso-8859-7',
-  hebrew: 'iso-8859-8',
-  latin6: 'iso-8859-10',
-  latin9: 'iso-8859-15',
-};
+const charsetAliases: ReadonlyMap<string, TextEncoding> = new Map([
+  ['utf8', 'utf-8'],
+  ['us-ascii', 'utf-8'],
+  ['ascii', 'utf-8'],
+  ['latin1', 'windows-1252'],
+  ['iso-8859-1', 'windows-1252'],
+  ['iso88591', 'windows-1252'],
+  ['cp1252', 'windows-1252'],
+  ['cp1250', 'windows-1250'],
+  ['cp1251', 'windows-1251'],
+  ['cp1253', 'windows-1253'],
+  ['cp1254', 'windows-1254'],
+  ['cp1255', 'windows-1255'],
+  ['cp1256', 'windows-1256'],
+  ['cp1257', 'windows-1257'],
+  ['cp1258', 'windows-1258'],
+  ['cp874', 'windows-874'],
+  ['tis-620', 'windows-874'],
+  ['iso-8859-11', 'windows-874'],
+  ['utf-16', 'utf-16le'],
+  ['cp866', 'ibm866'],
+  ['866', 'ibm866'],
+  ['mac', 'macintosh'],
+  ['x-mac-roman', 'macintosh'],
+  ['latin2', 'iso-8859-2'],
+  ['latin3', 'iso-8859-3'],
+  ['latin4', 'iso-8859-4'],
+  ['cyrillic', 'iso-8859-5'],
+  ['arabic', 'iso-8859-6'],
+  ['greek', 'iso-8859-7'],
+  ['hebrew', 'iso-8859-8'],
+  ['latin6', 'iso-8859-10'],
+  ['latin9', 'iso-8859-15'],
+]);
 
 export function isPreviewableImageMime(contentType: string): boolean {
   const mime = (contentType.split(';')[0] ?? '').trim().toLowerCase();
@@ -146,50 +145,11 @@ export function encodingFromContentType(
   if (isTextEncoding(raw)) {
     return raw;
   }
-  return charsetAliases[raw];
-}
-
-function sumRowsChars(rows: readonly KeyValueRow[]): number {
-  let total = 0;
-  for (const row of rows) {
-    total += row.id.length + row.name.length + row.value.length;
-  }
-  return total;
+  return charsetAliases.get(raw);
 }
 
 export function draftExceedsBudget(draft: RequestDraft): boolean {
-  if (draft.rawText.length > maxDraftTextLength) {
-    return true;
-  }
-  let chars =
-    draft.title.length +
-    draft.url.length +
-    draft.rawText.length +
-    (draft.baseFolder?.length ?? 0) +
-    (draft.body.rawFile?.length ?? 0) +
-    sumRowsChars(draft.params) +
-    sumRowsChars(draft.headers) +
-    sumRowsChars(draft.variables) +
-    sumRowsChars(draft.body.urlencoded);
-  if (draft.auth.kind === 'bearer') {
-    chars += draft.auth.token.length;
-  } else if (draft.auth.kind === 'basic') {
-    chars += draft.auth.username.length + draft.auth.password.length;
-  } else if (draft.auth.kind === 'apiKey') {
-    chars += draft.auth.key.length + draft.auth.value.length;
-  }
-  for (const row of draft.body.multipart) {
-    if (row.value.length > maxDraftTextLength) {
-      return true;
-    }
-    chars +=
-      row.id.length +
-      row.name.length +
-      row.value.length +
-      row.contentType.length +
-      (row.fileName?.length ?? 0);
-  }
-  return chars > maxTotalDraftChars;
+  return decodeRequestDraft(draft) === undefined;
 }
 
 export function formatSendFailure(err: unknown, timeoutMs: number): string {
