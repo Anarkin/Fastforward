@@ -331,18 +331,22 @@ export class TerminalView {
           this.terminal.reset();
           this.cursor.reset();
           this.applyTheme();
-          this.terminal.write(message.data, () =>
-            this.place.restore(message.top, message.selection),
-          );
+          this.terminal.write(`\x1b[?25h${message.data}`, () => {
+            if (!this.disposed) {
+              this.place.restore(message.top, message.selection);
+            }
+          });
           this.exited = message.exited;
         }
         return;
       case 'output':
         if (message.tab === tab) {
           const chars = message.data.length;
-          this.terminal.write(message.data, () =>
-            post({ type: 'ack', tab, chars }),
-          );
+          this.terminal.write(message.data, () => {
+            if (!this.disposed) {
+              post({ type: 'ack', tab, chars });
+            }
+          });
         }
         return;
       case 'exited':
@@ -373,6 +377,7 @@ export class TerminalView {
     removeEventListener('resize', this.snapToPixels);
     this.place.dispose();
     this.cursor.dispose();
+    this.cursorColor.dispose();
     this.barShown.cancel();
     attachSeenProbe(this.element, 'seenScreen', undefined);
     this.terminal.dispose();

@@ -149,7 +149,11 @@ suite('Reports a program asks the terminal for', () => {
         data: 'hello',
         exited: false,
       });
-      assert.deepStrictEqual(events, ['reset', 'setTheme', 'write:hello']);
+      assert.deepStrictEqual(events, [
+        'reset',
+        'setTheme',
+        'write:\x1b[?25hhello',
+      ]);
 
       const themeWritesBefore = themeWrites;
       colors.background = { css: '#001122', rgba: 0x001122ff };

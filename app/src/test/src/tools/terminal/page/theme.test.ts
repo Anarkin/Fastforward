@@ -1,6 +1,7 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'vitest';
 import {
+  CursorThemeColor,
   opaqueHexOf,
   terminalTheme,
   withHiddenCursor,
@@ -42,5 +43,72 @@ suite('Terminal theme', () => {
       ],
       ['#807733', '#703d0a', '#ffee66', undefined],
     );
+  });
+
+  test('CursorThemeColor re-masks cursor after OSC 11/12/111/112 dynamic color changes and restores latest cursor color when unmasked', () => {
+    const bg1 = { css: '#111111', rgba: 0x111111ff };
+    const bg2 = { css: '#222222', rgba: 0x222222ff };
+    const cur1 = { css: '#0066cc', rgba: 0x0066ccff };
+    const cur2 = { css: '#ffcc00', rgba: 0xffcc00ff };
+    const colors = { background: bg1, cursor: cur1 };
+    const listeners = new Set<(next: typeof colors) => void>();
+    const fire = () => {
+      for (const listener of listeners) {
+        listener(colors);
+      }
+    };
+    const themeService = {
+      colors,
+      onChangeColors: (listener: (next: typeof colors) => void) => {
+        listeners.add(listener);
+        return {
+          dispose: () => {
+            listeners.delete(listener);
+          },
+        };
+      },
+      modifyColors: (callback: (target: typeof colors) => void) => {
+        callback(colors);
+        fire();
+      },
+      restoreColor: (slot: number) => {
+        if (slot === 257) {
+          colors.background = bg1;
+        } else if (slot === 258) {
+          colors.cursor = cur1;
+        }
+        fire();
+      },
+    };
+    const terminal = { _core: { _themeService: themeService } };
+    const cursorColor = new CursorThemeColor(terminal);
+    assert.strictEqual(cursorColor.sync(true), true);
+    assert.strictEqual(colors.cursor, bg1);
+
+    themeService.modifyColors((target) => {
+      target.background = bg2;
+    });
+    assert.strictEqual(colors.cursor, bg2);
+
+    themeService.modifyColors((target) => {
+      target.cursor = cur2;
+    });
+    assert.strictEqual(colors.cursor, bg2);
+
+    themeService.restoreColor(257);
+    assert.strictEqual(colors.cursor, bg1);
+
+    assert.strictEqual(cursorColor.sync(false), true);
+    assert.strictEqual(colors.cursor, cur2);
+
+    assert.strictEqual(cursorColor.sync(true), true);
+    assert.strictEqual(colors.cursor, bg1);
+    themeService.restoreColor(258);
+    assert.strictEqual(colors.cursor, bg1);
+    assert.strictEqual(cursorColor.sync(false), true);
+    assert.strictEqual(colors.cursor, cur1);
+
+    cursorColor.dispose();
+    assert.strictEqual(listeners.size, 0);
   });
 });

@@ -696,4 +696,74 @@ suite('Terminal view', () => {
       false,
     );
   });
+
+  test('ignores stale write callbacks after dispose and prefixes screen snapshots with DECTCEM show', () => {
+    withPage((screen) => {
+      const posted: unknown[] = [];
+      const written: string[] = [];
+      const scrolled: number[] = [];
+      const callbacks: (() => void)[] = [];
+      const xterm = posingAsXterm({
+        Terminal: class extends QuietTerminal {
+          readonly cols = 80;
+          readonly rows = 24;
+          readonly options = {};
+          loadAddon() {}
+          attachCustomKeyEventHandler() {}
+          onData() {}
+          onResize() {}
+          open() {}
+          focus() {}
+          reset() {}
+          scrollToLine(line: number) {
+            scrolled.push(line);
+          }
+          write(data: string, callback?: () => void) {
+            written.push(data);
+            if (callback !== undefined) {
+              callbacks.push(callback);
+            }
+          }
+          dispose() {}
+        },
+        WebglAddon: QuietAddon,
+        UnicodeGraphemesAddon: QuietAddon,
+      });
+      const view = new TerminalView(xterm, screen, {
+        tab: '1',
+        scrollback: 1000,
+        minimumContrastRatio: 4.5,
+        windowsPty: undefined,
+        post: (message: unknown) => posted.push(message),
+        onCopy: noop,
+        scrolling: () => ({ wheelRows: 3, smooth: false, smoothSnap: true }),
+        zoomed: () => false,
+        cursor: defaultCursorLook,
+        onFind: noop,
+        onFound: noop,
+      });
+      posted.length = 0;
+
+      view.receive({
+        type: 'screen',
+        tab: '1',
+        data: 'hello',
+        top: 5,
+        exited: false,
+      });
+      assert.strictEqual(written[0], '\x1b[?25hhello');
+
+      view.receive({
+        type: 'output',
+        tab: '1',
+        data: 'chunk',
+      });
+      view.dispose();
+      for (const cb of callbacks) {
+        cb();
+      }
+      assert.deepStrictEqual(posted, []);
+      assert.deepStrictEqual(scrolled, []);
+    });
+  });
 });

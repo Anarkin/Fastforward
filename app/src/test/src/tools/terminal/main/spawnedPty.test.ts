@@ -243,4 +243,43 @@ suite('Spawned PTY lifecycle', () => {
       killSpy.mockRestore();
     }
   });
+
+  test('guards Windows outSocket errors immediately, runs live deferred resizes, and swallows deferred resize errors after exit', () => {
+    const raw = fakeWindowsPty(false);
+    let mode: 'ok' | 'throw' = 'ok';
+    raw.pty.resize = () => {
+      raw.deferreds.push({
+        run: () => {
+          if (mode === 'throw') {
+            throw new Error('Cannot resize a pty that has already exited');
+          }
+          raw.log.push('deferred-resize');
+        },
+      });
+    };
+    const wrapped = withPlatform('win32', () =>
+      spawnedWith(() => raw.pty)(launch, 80, 24),
+    );
+    assert.strictEqual(raw.outSocketErrors.length, 1);
+
+    wrapped.resize(100, 30);
+    const liveEntry = raw.deferreds.pop();
+    assert.ok(liveEntry !== undefined);
+    liveEntry.run();
+    assert.deepStrictEqual(raw.log, ['deferred-resize']);
+
+    mode = 'throw';
+    wrapped.resize(110, 35);
+    const throwingEntry = raw.deferreds.pop();
+    assert.ok(throwingEntry !== undefined);
+    assert.doesNotThrow(() => throwingEntry.run());
+
+    mode = 'ok';
+    wrapped.resize(120, 40);
+    const exitedEntry = raw.deferreds.pop();
+    assert.ok(exitedEntry !== undefined);
+    Reflect.set(Reflect.get(raw.pty, '_agent'), '_exitCode', 0);
+    assert.doesNotThrow(() => exitedEntry.run());
+    assert.deepStrictEqual(raw.log, ['deferred-resize']);
+  });
 });

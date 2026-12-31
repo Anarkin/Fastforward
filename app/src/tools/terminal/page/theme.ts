@@ -59,8 +59,13 @@ interface ThemeColors {
   background: unknown;
 }
 
+interface Disposable {
+  dispose(): void;
+}
+
 interface ColorModifier {
   modifyColors(callback: (colors: ThemeColors) => void): void;
+  onChangeColors?(listener: (colors: ThemeColors) => void): Disposable;
 }
 
 function colorModifierOf(terminal: unknown): ColorModifier | undefined {
@@ -69,34 +74,73 @@ function colorModifierOf(terminal: unknown): ColorModifier | undefined {
   if (typeof modify !== 'function') {
     return undefined;
   }
+  const onChange = propertyOf(service, 'onChangeColors');
   return {
     modifyColors: (callback) => {
       Reflect.apply(modify, service, [callback]);
     },
+    ...(typeof onChange === 'function' && {
+      onChangeColors: (listener: (colors: ThemeColors) => void): Disposable => {
+        const result: unknown = Reflect.apply(onChange, service, [listener]);
+        const dispose = propertyOf(result, 'dispose');
+        return {
+          dispose: () => {
+            if (typeof dispose === 'function') {
+              Reflect.apply(dispose, result, []);
+            }
+          },
+        };
+      },
+    }),
   };
 }
 
 export class CursorThemeColor {
+  private hidden = false;
   private saved: unknown;
   private masked: unknown;
+  private syncing = false;
+  private subscription: Disposable | undefined;
 
-  constructor(private readonly terminal: unknown) {}
+  constructor(private readonly terminal: unknown) {
+    this.subscription = colorModifierOf(terminal)?.onChangeColors?.(
+      (colors) => {
+        if (!this.hidden || this.syncing) {
+          return;
+        }
+        if (colors.cursor !== this.masked) {
+          this.saved = colors.cursor;
+        }
+        if (colors.cursor !== colors.background) {
+          this.applyMask();
+        }
+      },
+    );
+  }
 
   get available(): boolean {
     return colorModifierOf(this.terminal) !== undefined;
   }
 
   reset(): void {
+    this.hidden = false;
     this.saved = undefined;
     this.masked = undefined;
   }
 
-  sync(hidden: boolean): boolean {
+  dispose(): void {
+    this.subscription?.dispose();
+    this.subscription = undefined;
+    this.reset();
+  }
+
+  private applyMask(): boolean {
     const modifier = colorModifierOf(this.terminal);
     if (modifier === undefined) {
       return false;
     }
-    if (hidden) {
+    this.syncing = true;
+    try {
       modifier.modifyColors((colors) => {
         if (this.saved === undefined) {
           this.saved = colors.cursor;
@@ -104,17 +148,35 @@ export class CursorThemeColor {
         this.masked = colors.background;
         colors.cursor = colors.background;
       });
-      return true;
+    } finally {
+      this.syncing = false;
+    }
+    return true;
+  }
+
+  sync(hidden: boolean): boolean {
+    const modifier = colorModifierOf(this.terminal);
+    if (modifier === undefined) {
+      return false;
+    }
+    this.hidden = hidden;
+    if (hidden) {
+      return this.applyMask();
     }
     if (this.saved !== undefined) {
       const cursor = this.saved;
       const masked = this.masked;
       this.reset();
-      modifier.modifyColors((colors) => {
-        if (colors.cursor === masked) {
-          colors.cursor = cursor;
-        }
-      });
+      this.syncing = true;
+      try {
+        modifier.modifyColors((colors) => {
+          if (colors.cursor === masked) {
+            colors.cursor = cursor;
+          }
+        });
+      } finally {
+        this.syncing = false;
+      }
     }
     return true;
   }

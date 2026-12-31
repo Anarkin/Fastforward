@@ -1,4 +1,5 @@
 import { findKeyDown } from '../../../lib/page/findKeys';
+import { dialogHoldsFocus } from '../../../lib/page/modalDialog';
 import {
   useEffect,
   useEffectEvent,
@@ -64,14 +65,25 @@ export function TerminalTool({
   );
   const findInput = useRef<HTMLInputElement>(null);
   const asked = find?.asked;
-  const answered = useRef(asked);
+  const answered = useRef<{
+    readonly tab: string | undefined;
+    readonly asked: number | undefined;
+  }>({ tab: shown, asked });
   useLayoutEffect(() => {
-    if (asked !== undefined && asked !== answered.current) {
-      findInput.current?.focus();
-      findInput.current?.select();
+    const input = findInput.current;
+    if (
+      asked !== undefined &&
+      asked > 0 &&
+      answered.current.tab === shown &&
+      asked !== answered.current.asked &&
+      input !== null &&
+      !dialogHoldsFocus(input.ownerDocument)
+    ) {
+      input.focus();
+      input.select();
     }
-    answered.current = asked;
-  }, [asked]);
+    answered.current = { tab: shown, asked };
+  }, [shown, asked]);
   const {
     receive,
     listenScreen,

@@ -24,16 +24,49 @@ function signalProcessGroup(pid: number): void {
 function lastingOnWindows(pty: Pty): Pty {
   const agent = propertyOf(pty, '_agent');
   call(propertyOf(agent, 'inSocket'), 'on', 'error', () => undefined);
+  let guardedOutSocket: unknown;
+  const guardOutSocket = () => {
+    const outSocket = propertyOf(agent, 'outSocket');
+    if (outSocket !== undefined && outSocket !== guardedOutSocket) {
+      guardedOutSocket = outSocket;
+      call(outSocket, 'on', 'error', () => undefined);
+    }
+    return outSocket;
+  };
+  guardOutSocket();
   return {
     onData: (listener) => pty.onData(listener),
     onExit: (listener) => pty.onExit(listener),
     write: (data) => pty.write(data),
-    resize: (columns, rows) => pty.resize(columns, rows),
+    resize: (columns, rows) => {
+      const deferreds = propertyOf(pty, '_deferreds');
+      const before = Array.isArray(deferreds) ? deferreds.length : 0;
+      pty.resize(columns, rows);
+      if (Array.isArray(deferreds) && deferreds.length > before) {
+        for (let i = before; i < deferreds.length; i += 1) {
+          const entry: unknown = deferreds[i];
+          const run = propertyOf(entry, 'run');
+          if (typeof run === 'function') {
+            deferreds[i] = {
+              run: () => {
+                if (propertyOf(agent, '_exitCode') !== undefined) {
+                  return;
+                }
+                try {
+                  Reflect.apply(run, entry, []);
+                } catch {
+                  return;
+                }
+              },
+            };
+          }
+        }
+      }
+    },
     pause: () => pty.pause(),
     resume: () => pty.resume(),
     kill: () => {
-      const outSocket = propertyOf(agent, 'outSocket');
-      call(outSocket, 'on', 'error', () => undefined);
+      const outSocket = guardOutSocket();
       try {
         const deferreds = propertyOf(pty, '_deferreds');
         if (Array.isArray(deferreds)) {
