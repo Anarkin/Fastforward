@@ -72,6 +72,8 @@ export function CommitCanvas({
     looks: BubbleLooks | undefined;
   }>(undefined);
   const hovered = useRef<number | undefined>(undefined);
+  const lastGraphs = useRef<readonly GraphRowPlace[]>([]);
+  const graphRevision = useRef(0);
   const animation = useRef<number | undefined>(undefined);
   const scrolled = useRef<() => void>(() => {});
   const redraw = useRef<() => void>(() => {});
@@ -167,6 +169,7 @@ export function CommitCanvas({
       const cache = canvas.rowsFor([shapesKey, width].join(' '), undefined);
       if (shown.length === 0) {
         hits.current = [];
+        lastGraphs.current = [];
         element.style.display = 'none';
         return undefined;
       }
@@ -228,12 +231,35 @@ export function CommitCanvas({
         }
       }
       hits.current = rowHits;
+      if (
+        rows.length !== lastGraphs.current.length ||
+        rows.some((place, at) => {
+          const before = lastGraphs.current[at];
+          return (
+            before === undefined ||
+            place.row !== before.row ||
+            place.top !== before.top ||
+            place.height !== before.height
+          );
+        })
+      ) {
+        lastGraphs.current = rows;
+        graphRevision.current += 1;
+      }
       const shapes = graphShapes(rows, origin, line, scale);
       const recordedRows = shownRows.map((each) => each.row);
       const presented = canvas.present(
         view,
         shownRows,
-        [lookKey, shapesKey, width, origin, viewHeight, pixelWidth].join(' '),
+        [
+          lookKey,
+          shapesKey,
+          width,
+          origin,
+          viewHeight,
+          pixelWidth,
+          graphRevision.current,
+        ].join(' '),
         undefined,
         [
           ...barsOf(recordedRows, originPixels),

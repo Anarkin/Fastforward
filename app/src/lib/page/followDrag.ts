@@ -9,19 +9,19 @@ export interface DragTarget<E> extends DragEvents<E> {
   readonly ownerDocument?: DragEvents<E> | null;
 }
 
-const endEvents = ['pointerup', 'pointercancel', 'lostpointercapture'];
+const cancelEvents = ['pointercancel', 'lostpointercapture'];
 
 export function followDrag<
   E extends { readonly buttons: number; readonly target?: unknown },
 >(
   target: DragTarget<E>,
   onMove: (event: E) => void,
-  onEnd: () => void,
+  onEnd: (completed: boolean) => void,
 ): () => void {
   let done = false;
   const move = (event: E) => {
     if (released(event)) {
-      end();
+      end(false);
     } else {
       onMove(event);
     }
@@ -29,9 +29,11 @@ export function followDrag<
   const page = target.ownerDocument;
   const lostWithTarget = (event: E) => {
     if (event.target === page) {
-      end();
+      end(false);
     }
   };
+  const onPointerUp = () => end(true);
+  const onCancel = () => end(false);
   const stop = () => {
     if (done) {
       return;
@@ -39,21 +41,23 @@ export function followDrag<
     done = true;
     page?.removeEventListener('lostpointercapture', lostWithTarget);
     target.removeEventListener('pointermove', move);
-    for (const type of endEvents) {
-      target.removeEventListener(type, end);
+    target.removeEventListener('pointerup', onPointerUp);
+    for (const type of cancelEvents) {
+      target.removeEventListener(type, onCancel);
     }
   };
-  const end = () => {
+  const end = (completed: boolean) => {
     if (done) {
       return;
     }
     stop();
-    onEnd();
+    onEnd(completed);
   };
   page?.addEventListener('lostpointercapture', lostWithTarget);
   target.addEventListener('pointermove', move);
-  for (const type of endEvents) {
-    target.addEventListener(type, end);
+  target.addEventListener('pointerup', onPointerUp);
+  for (const type of cancelEvents) {
+    target.addEventListener(type, onCancel);
   }
   return stop;
 }

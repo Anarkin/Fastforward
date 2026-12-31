@@ -391,14 +391,11 @@ export function useListPlace({
     if (!element || !history) {
       return undefined;
     }
+    const rows = virtualizer.getVirtualItems();
     const scrolled = scrollTop(element);
-    const top = listTop(
-      virtualizer.getVirtualItems(),
-      scrolled,
-      history,
-      offset,
-    );
+    const eager = listTop(rows, scrolled, history, offset);
     return () => {
+      const top = eager ?? listTop(rows, scrolled, history, offset);
       if (top) {
         onScrolled(top.hash, top.offset, places.told(scrolled));
       }

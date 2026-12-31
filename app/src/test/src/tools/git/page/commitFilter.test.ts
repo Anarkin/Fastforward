@@ -55,7 +55,18 @@ suite('Commit filter', () => {
       matches: 0,
       searching: true,
     });
-    assert.strictEqual(foundCount(found, 'z', true).current, -1);
+    assert.strictEqual(foundCount(undefined, 'b', false, false), undefined);
+    assert.deepStrictEqual(foundCount([], 'b', false, true), {
+      current: -1,
+      matches: 0,
+      searching: true,
+    });
+    assert.deepStrictEqual(foundCount([], 'b', false, false), {
+      current: -1,
+      matches: 0,
+      capped: false,
+    });
+    assert.strictEqual(foundCount(found, 'z', true)?.current, -1);
     assert.strictEqual(steppedCommit(found, 'b', 1), 'c');
     assert.strictEqual(steppedCommit(found, 'c', 1), 'a');
     assert.strictEqual(steppedCommit(found, 'a', -1), 'c');

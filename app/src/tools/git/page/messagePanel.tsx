@@ -28,6 +28,7 @@ export function MessagePanel({
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const [lifted, setLifted] = useState(0);
+  const committedLift = useRef(0);
   useEffect(() => {
     if (!onUnpin) {
       return undefined;
@@ -72,14 +73,32 @@ export function MessagePanel({
     };
   }, [takesKeyboard]);
   useLayoutEffect(() => {
-    const box = panel.current?.getBoundingClientRect();
-    if (box) {
-      const lift = nextLift(lifted, box, anchor.room, window.devicePixelRatio);
+    committedLift.current = lifted;
+  }, [lifted]);
+  useLayoutEffect(() => {
+    const element = panel.current;
+    if (!element) {
+      return undefined;
+    }
+    const adjust = () => {
+      const lift = nextLift(
+        committedLift.current,
+        element.getBoundingClientRect(),
+        anchor.room,
+        window.devicePixelRatio,
+      );
       if (lift !== undefined) {
         setLifted(lift);
       }
+    };
+    adjust();
+    if (typeof ResizeObserver === 'undefined') {
+      return undefined;
     }
-  }, [anchor, lifted]);
+    const observer = new ResizeObserver(adjust);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [anchor]);
   return (
     <div
       ref={panel}

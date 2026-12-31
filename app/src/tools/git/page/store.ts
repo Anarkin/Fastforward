@@ -50,7 +50,7 @@ import { contextMenuItemsOf } from './commitMenus';
 import { discardAskMessage } from './discardAsk';
 import { pushFields, remoteAskMessage } from './remoteAsk';
 import { refSlice } from './refSlice';
-import { checking, received, withTab } from './receivedMessages';
+import { checking, received, withSolo, withTab } from './receivedMessages';
 import {
   changedScopes,
   handedWorktrees,
@@ -557,7 +557,7 @@ export function createGitStore(
         post({ type: 'setAutoFetch', on });
       },
       changeSolo: (solo) => {
-        set({ solo });
+        set((state) => withSolo(state, solo));
         postTab({ type: 'setSolo', solo });
       },
       resizeColumns: (widths) => {

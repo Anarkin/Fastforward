@@ -574,6 +574,7 @@ export function Commits({ navigation }: { navigation?: React.ReactNode }) {
               filtering.found,
               sidesOf(selected).at(-1),
               filtering.capped,
+              filtering.searching,
             )}
             input={filtering.input}
             onQuery={filtering.onQuery}

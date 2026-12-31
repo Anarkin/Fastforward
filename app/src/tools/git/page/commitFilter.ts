@@ -40,14 +40,19 @@ export function foundCount(
   found: readonly CommitInfo[] | undefined,
   selected: string | undefined,
   capped: boolean,
-): MatchesFound {
-  return found === undefined
-    ? { current: -1, matches: 0, searching: true }
-    : {
-        current: found.findIndex((commit) => commit.hash === selected),
-        matches: found.length,
-        capped,
-      };
+  searching = found === undefined,
+): MatchesFound | undefined {
+  if (searching && (found === undefined || found.length === 0)) {
+    return { current: -1, matches: 0, searching: true };
+  }
+  if (found === undefined) {
+    return undefined;
+  }
+  return {
+    current: found.findIndex((commit) => commit.hash === selected),
+    matches: found.length,
+    capped,
+  };
 }
 
 export function steppedCommit(

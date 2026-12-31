@@ -241,10 +241,14 @@ function useFilesPointer({
   });
 
   const onPointerDown = useEffectEvent((event: PointerEvent) => {
-    clearSuppress.current?.();
-    suppressClick.current = false;
+    const hadDrag = cancelDrag.current !== undefined;
+    cancelDrag.current?.();
     if (clicked(keymap.drag, event) === undefined) {
       return;
+    }
+    if (!hadDrag) {
+      clearSuppress.current?.();
+      suppressClick.current = false;
     }
     const element = list.current;
     const hit = hitOf(event);
@@ -261,9 +265,15 @@ function useFilesPointer({
     let currentDrop: ChangeArea | undefined;
     let reportedCanvasArea: ChangeArea | undefined;
     let overFloatingZone = false;
+    let evaluatedScrollTop = element.scrollTop;
     let frame = 0;
 
-    const evaluate = (clientX: number, clientY: number) => {
+    const evaluate = (
+      clientX: number,
+      clientY: number,
+      showFeedback = true,
+    ) => {
+      evaluatedScrollTop = element.scrollTop;
       const box = element.getBoundingClientRect();
       const visibleAreas = visibleDropAreas(
         hits.current,
@@ -316,6 +326,9 @@ function useFilesPointer({
         );
       }
       currentDrop = dropTargetAt(payload.targetArea, hoveredArea, overZone);
+      if (!showFeedback) {
+        return;
+      }
       const canvasArea = overZone ? undefined : currentDrop;
       if (canvasArea !== reportedCanvasArea) {
         reportedCanvasArea = canvasArea;
@@ -340,6 +353,9 @@ function useFilesPointer({
       if (!active || cancelled) {
         frame = 0;
         return;
+      }
+      if (element.scrollTop !== evaluatedScrollTop) {
+        evaluate(pointerX, pointerY);
       }
       const box = element.getBoundingClientRect();
       const inX =
@@ -379,6 +395,16 @@ function useFilesPointer({
         finish(false);
       }
     };
+    const onBlur = () => {
+      cancelled = true;
+      currentDrop = undefined;
+      finish(true);
+    };
+    const onScroll = () => {
+      if (active && !cancelled) {
+        evaluate(pointerX, pointerY);
+      }
+    };
 
     let finished = false;
     const finish = (pointerEnded: boolean) => {
@@ -390,7 +416,12 @@ function useFilesPointer({
       stopFollow();
       stopLoop();
       window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('blur', onBlur);
+      element.removeEventListener('scroll', onScroll);
       if (active) {
+        if (!cancelled) {
+          evaluate(pointerX, pointerY, false);
+        }
         dragging.current = false;
         setDrag(undefined);
         if (reportedCanvasArea !== undefined) {
@@ -413,6 +444,7 @@ function useFilesPointer({
       finish(false);
     };
 
+    window.addEventListener('blur', onBlur);
     stopFollow = followDrag<PointerEvent>(
       window,
       (move) => {
@@ -432,11 +464,18 @@ function useFilesPointer({
           suppressClick.current = true;
           tipAnchor.current?.clear();
           window.addEventListener('keydown', onKeyDown, true);
+          element.addEventListener('scroll', onScroll);
           frame = window.requestAnimationFrame(tick);
         }
         evaluate(pointerX, pointerY);
       },
-      () => finish(true),
+      (completed) => {
+        if (!completed) {
+          cancelled = true;
+          currentDrop = undefined;
+        }
+        finish(true);
+      },
     );
   });
 

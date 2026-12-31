@@ -102,4 +102,31 @@ suite('The versions of the files git shows', () => {
       ],
     );
   });
+
+  test('does not let a rename oldPath overwrite a reused or chained-rename change.path', () => {
+    const reused = [
+      fileChange('a.ts', { status: 'A' }),
+      fileChange('b.ts', { status: 'R', oldPath: 'a.ts' }),
+      fileChange('c.ts', { status: 'R', oldPath: 'b.ts' }),
+    ];
+    const versionOf = fileVersions('/repo', a, undefined, reused);
+    assert.deepStrictEqual(versionOf('/repo/a.ts'), { path: 'a.ts', rev: a });
+    assert.deepStrictEqual(versionOf('/repo/b.ts'), { path: 'b.ts', rev: a });
+    assert.deepStrictEqual(versionOf('/repo/c.ts'), { path: 'c.ts', rev: a });
+
+    const wtVersionOf = fileVersions(
+      '/repo',
+      workingTreeHash,
+      'staged',
+      reused,
+    );
+    assert.deepStrictEqual(wtVersionOf('/repo/a.ts'), {
+      path: 'a.ts',
+      rev: 'index',
+    });
+    assert.deepStrictEqual(wtVersionOf('/repo/b.ts'), {
+      path: 'b.ts',
+      rev: 'index',
+    });
+  });
 });

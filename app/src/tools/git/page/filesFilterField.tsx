@@ -20,7 +20,7 @@ export function FileFilterField({
 }: {
   query: string;
   options: SearchOptions;
-  found: MatchesFound;
+  found: MatchesFound | undefined;
   input?: RefObject<HTMLInputElement | null>;
   focusName?: string;
   onQuery: (query: string) => void;

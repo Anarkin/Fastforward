@@ -39,7 +39,10 @@ import type { KeptFocus } from '../../../lib/page/viewFocus';
 export type MenuTarget =
   Bookmark | { readonly kind: 'stash'; readonly commit: string };
 
-type FoundCommits = Pick<TabView, 'commitSearch' | 'hashLookup'>;
+type FoundCommits = Pick<
+  TabView,
+  'commitSearch' | 'hashLookup' | 'searchGeneration' | 'searchSolo'
+>;
 
 export interface KeptPin {
   readonly hash: string;

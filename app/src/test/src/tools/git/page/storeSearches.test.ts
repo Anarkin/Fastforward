@@ -5,7 +5,22 @@ import { maxCommitSearchQuery } from '../../../../../tools/git/shared/protocol';
 import { createGitStore } from '../../../../../tools/git/page/store';
 import { fileFilterOf } from '../../../../../tools/git/page/selectors';
 import { noop } from '../../../../helpers/fixtures';
+import { commitInfo } from '../../../../helpers/gitValues';
 import { at, shown, posting } from './storeFixtures';
+
+const commitsMessage = (generation: number) => ({
+  type: 'commits' as const,
+  generation,
+  total: 1,
+  start: 0,
+  commits: [commitInfo(at)],
+  decorations: [],
+  crowded: [],
+  graph: [],
+  workingTreeGraph: { lane: 0, color: 0, lines: [] },
+  selectedIndex: undefined,
+  scrollTarget: undefined,
+});
 
 suite('Git store', () => {
   test('indexes the refs of each kind for the search, sorted and as trees, when the repository arrives, keeping them through other messages, so the search does not index them again each time it opens', () => {
@@ -130,5 +145,40 @@ suite('Git store', () => {
       vi.useRealTimers();
     }
     assert.deepStrictEqual(posted, []);
+  });
+
+  test('preserves restored commit search across matching solo and commits replay and clears on changeSolo or generation change', () => {
+    const { store } = posting();
+    const searchResult = {
+      type: 'commitSearch' as const,
+      query: 'init',
+      options: plainSearch,
+      limit: 1000,
+      result: { commits: [], capped: false },
+    };
+
+    store.getState().receive(shown([], '/repo'));
+    store.getState().receive({ type: 'solo', solo: true });
+    store.getState().receive(commitsMessage(5));
+    store.getState().receive(searchResult);
+    assert.deepStrictEqual(store.getState().tab.commitSearch, searchResult);
+
+    store
+      .getState()
+      .receive({ type: 'worktrees', worktree: '/other', worktrees: [] });
+    store.getState().receive({ type: 'solo', solo: false });
+    assert.strictEqual(store.getState().tab.commitSearch, undefined);
+
+    store.getState().receive(shown([], '/repo'));
+    store.getState().receive({ type: 'solo', solo: true });
+    store.getState().receive(commitsMessage(5));
+    assert.deepStrictEqual(store.getState().tab.commitSearch, searchResult);
+
+    store.getState().receive(commitsMessage(6));
+    assert.strictEqual(store.getState().tab.commitSearch, undefined);
+
+    store.getState().receive(searchResult);
+    store.getState().changeSolo(false);
+    assert.strictEqual(store.getState().tab.commitSearch, undefined);
   });
 });

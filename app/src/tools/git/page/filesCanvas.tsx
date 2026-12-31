@@ -142,6 +142,11 @@ export function FilesCanvas({
     };
     const onScroll = () => scrolled.current();
     element.addEventListener('scroll', onScroll);
+    const observer =
+      typeof ResizeObserver === 'undefined'
+        ? undefined
+        : new ResizeObserver(() => redraw.current());
+    observer?.observe(element);
     const unfollow = followPointer(element, (at) => {
       const box = element.getBoundingClientRect();
       hover(
@@ -155,6 +160,7 @@ export function FilesCanvas({
       );
     });
     return () => {
+      observer?.disconnect();
       element.removeEventListener('scroll', onScroll);
       unfollow();
     };

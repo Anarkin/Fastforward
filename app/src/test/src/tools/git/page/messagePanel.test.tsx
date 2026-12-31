@@ -116,4 +116,89 @@ suite('Message peek', () => {
     );
     assert.strictEqual(renderToStaticMarkup(<MessageBody text="" />), '');
   });
+
+  test('recalculates vertical lift via ResizeObserver when the panel grows past room.bottom after mount', async () => {
+    const dom = new JSDOM('<!doctype html><main></main>');
+    let onResize: (() => void) | undefined;
+    const globals = {
+      window: dom.window,
+      document: dom.window.document,
+      ResizeObserver: class {
+        private readonly callback: () => void;
+        constructor(callback: () => void) {
+          this.callback = callback;
+        }
+        observe(): void {
+          onResize = this.callback;
+        }
+        unobserve(): void {}
+        disconnect(): void {
+          onResize = undefined;
+        }
+      },
+      IS_REACT_ACT_ENVIRONMENT: true,
+    };
+    const saved = Object.fromEntries(
+      Object.keys(globals).map((name) => [name, Reflect.get(globalThis, name)]),
+    );
+    Object.assign(globalThis, globals);
+    let panelHeight = 40;
+    const bottomAnchor: PeekAnchor = {
+      left: 40,
+      top: 400,
+      width: 200,
+      room: { top: 50, bottom: 450 },
+    };
+    const proto = dom.window.HTMLElement.prototype;
+    const originalRect = Object.getOwnPropertyDescriptor(
+      proto,
+      'getBoundingClientRect',
+    );
+    Object.defineProperty(proto, 'getBoundingClientRect', {
+      configurable: true,
+      value: function rect(this: HTMLElement) {
+        const top = Number.parseFloat(this.style.top) || 0;
+        return {
+          x: 0,
+          y: top,
+          left: 0,
+          top,
+          right: 200,
+          bottom: top + panelHeight,
+          width: 200,
+          height: panelHeight,
+          toJSON: () => ({}),
+        };
+      },
+    });
+    try {
+      const { createRoot } = await import('react-dom/client');
+      const main = dom.window.document.querySelector('main');
+      assert.ok(main);
+      const root = createRoot(main);
+      await act(async () => {
+        root.render(
+          <MessagePanel anchor={bottomAnchor} indent={0}>
+            <div className="extended">Row</div>
+          </MessagePanel>,
+        );
+      });
+      const panel = main.querySelector<HTMLElement>('.message-peek');
+      assert.ok(panel);
+      assert.strictEqual(panel.style.top, '400px');
+
+      panelHeight = 70;
+      await act(async () => {
+        onResize?.();
+        onResize?.();
+      });
+      assert.strictEqual(panel.style.top, '380px');
+      await act(async () => root.unmount());
+    } finally {
+      if (originalRect !== undefined) {
+        Object.defineProperty(proto, 'getBoundingClientRect', originalRect);
+      }
+      Object.assign(globalThis, saved);
+    }
+  });
 });

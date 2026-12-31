@@ -27,7 +27,12 @@ function withFoundCommits(state: GitState, left: TabView): GitState {
   const found =
     commitSearch === undefined && hashLookup === undefined
       ? undefined
-      : { commitSearch, hashLookup };
+      : {
+          commitSearch,
+          hashLookup,
+          searchGeneration: left.searchGeneration ?? left.history?.generation,
+          searchSolo: left.searchSolo ?? state.solo,
+        };
   const worktreeStates = updateWorktreeState(
     state.worktreeStates,
     root,
@@ -61,6 +66,29 @@ function cloned(clone: Cloning, view: CloneView | undefined): Cloning {
   return view?.kind === 'form'
     ? { ...clone, view, form: clone.form + 1, folder: undefined }
     : { ...clone, view };
+}
+
+export function withSolo(state: GitState, solo: boolean): GitState {
+  const clearSearch =
+    (state.tab.commitSearch !== undefined ||
+      state.tab.hashLookup !== undefined) &&
+    solo !== (state.tab.searchSolo ?? state.solo);
+  if (solo === state.solo && !clearSearch) {
+    return state;
+  }
+  return {
+    ...state,
+    solo,
+    tab: clearSearch
+      ? {
+          ...state.tab,
+          commitSearch: undefined,
+          hashLookup: undefined,
+          searchGeneration: undefined,
+          searchSolo: undefined,
+        }
+      : state.tab,
+  };
 }
 
 export function received(state: GitState, message: GitToWebview): GitState {
@@ -102,21 +130,7 @@ export function received(state: GitState, message: GitToWebview): GitState {
         autoFetchMinutes: message.autoFetchMinutes,
       };
     case 'solo':
-      return message.solo === state.solo
-        ? state
-        : {
-            ...state,
-            solo: message.solo,
-            tab:
-              state.tab.commitSearch === undefined &&
-              state.tab.hashLookup === undefined
-                ? state.tab
-                : {
-                    ...state.tab,
-                    commitSearch: undefined,
-                    hashLookup: undefined,
-                  },
-          };
+      return withSolo(state, message.solo);
     case 'recent':
       return { ...state, recent: message.recent };
     case 'confirmInit':
@@ -227,6 +241,19 @@ export function received(state: GitState, message: GitToWebview): GitState {
             refAsk: { kind: 'dirtyCheckout', target: message.target },
           }
         : state;
+    case 'hashLookup':
+    case 'commitSearch': {
+      const next = withTab(state, message);
+      return {
+        ...next,
+        tab: {
+          ...next.tab,
+          searchGeneration:
+            next.tab.history?.generation ?? next.tab.searchGeneration,
+          searchSolo: state.solo,
+        },
+      };
+    }
     case 'error': {
       const next = withTab(state, message);
       return next.refBusy ? { ...next, refBusy: false } : next;

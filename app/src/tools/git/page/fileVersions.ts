@@ -53,11 +53,13 @@ export function fileVersions(
   for (const change of changes) {
     const shown = change.status === 'D' ? 'old' : 'new';
     changed.set(wholePath(root, change.path), atSide(change.path, shown));
+  }
+  for (const change of changes) {
     if (change.oldPath !== undefined && change.oldPath !== change.path) {
-      changed.set(
-        wholePath(root, change.oldPath),
-        atSide(change.oldPath, 'old'),
-      );
+      const oldWhole = wholePath(root, change.oldPath);
+      if (!changed.has(oldWhole)) {
+        changed.set(oldWhole, atSide(change.oldPath, 'old'));
+      }
     }
   }
   return (path) => {

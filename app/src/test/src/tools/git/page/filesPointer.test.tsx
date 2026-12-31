@@ -499,4 +499,92 @@ suite('FilesPointer drag lifecycle and double-click rules', () => {
       assert.deepStrictEqual(opened, [[2, { x: 16, y: 60 }]]);
     });
   });
+
+  test('aborts drag without dropping on pointercancel, window blur, or overlapping pointerdown and re-evaluates drop target after scroll', async () => {
+    await withPointerDom(async ({ dom, render, listEl, pointerEvent }) => {
+      const dropped: FilesDragPayload[] = [];
+      const hits = {
+        current: [makeHit(0, 0, 20), makeHit(1, 20, 20)],
+      };
+      const props: HarnessProps = {
+        hits,
+        looks: [fileLook('a.ts', 'unstaged'), fileLook('b.ts', 'staged')],
+        dragScope: 'working-tree',
+        onRow: () => undefined,
+        onToggleFolder: () => undefined,
+        onDrop: (payload) => dropped.push(payload),
+        onDropAreaChange: () => undefined,
+      };
+      await render(props);
+
+      await act(async () => {
+        listEl().dispatchEvent(
+          pointerEvent('pointerdown', { clientX: 40, clientY: 10 }),
+        );
+        dom.window.dispatchEvent(
+          pointerEvent('pointermove', { clientX: 40, clientY: 30 }),
+        );
+        dom.window.dispatchEvent(
+          pointerEvent('pointercancel', {
+            clientX: 40,
+            clientY: 30,
+            buttons: 0,
+          }),
+        );
+      });
+      assert.deepStrictEqual(dropped, []);
+
+      await act(async () => {
+        listEl().dispatchEvent(
+          pointerEvent('pointerdown', { clientX: 40, clientY: 10 }),
+        );
+        dom.window.dispatchEvent(
+          pointerEvent('pointermove', { clientX: 40, clientY: 30 }),
+        );
+        dom.window.dispatchEvent(new dom.window.Event('blur'));
+        dom.window.dispatchEvent(
+          pointerEvent('pointermove', {
+            clientX: 40,
+            clientY: 30,
+            buttons: 0,
+          }),
+        );
+      });
+      assert.deepStrictEqual(dropped, []);
+
+      await act(async () => {
+        listEl().dispatchEvent(
+          pointerEvent('pointerdown', { clientX: 40, clientY: 10 }),
+        );
+        dom.window.dispatchEvent(
+          pointerEvent('pointermove', { clientX: 40, clientY: 30 }),
+        );
+        listEl().dispatchEvent(
+          pointerEvent('pointerdown', { clientX: 40, clientY: 30 }),
+        );
+        dom.window.dispatchEvent(
+          pointerEvent('pointerup', { clientX: 40, clientY: 30, buttons: 0 }),
+        );
+      });
+      assert.deepStrictEqual(dropped, []);
+
+      await act(async () => {
+        listEl().dispatchEvent(
+          pointerEvent('pointerdown', { clientX: 40, clientY: 10 }),
+        );
+        dom.window.dispatchEvent(
+          pointerEvent('pointermove', { clientX: 40, clientY: 30 }),
+        );
+      });
+      hits.current = [makeHit(0, 20, 20), makeHit(1, 0, 20)];
+      await act(async () => {
+        listEl().scrollTop = 20;
+        listEl().dispatchEvent(new dom.window.Event('scroll'));
+        dom.window.dispatchEvent(
+          pointerEvent('pointerup', { clientX: 40, clientY: 30, buttons: 0 }),
+        );
+      });
+      assert.deepStrictEqual(dropped, []);
+    });
+  });
 });

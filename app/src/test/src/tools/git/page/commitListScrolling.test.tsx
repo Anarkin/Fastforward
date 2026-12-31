@@ -560,4 +560,88 @@ suite('Commit list working tree row', () => {
       Object.assign(globalThis, before);
     }
   });
+
+  test('still reports scroll anchor when an unloaded commit page arrives within the 150ms trailing delay', async () => {
+    vi.useFakeTimers();
+    const dom = new JSDOM('<!doctype html><main></main>');
+    dom.window.matchMedia = unchangingMedia(dom.window);
+    const globals = {
+      window: dom.window,
+      document: dom.window.document,
+      IS_REACT_ACT_ENVIRONMENT: true,
+    };
+    const before = Object.fromEntries(
+      Object.keys(globals).map((name) => [name, Reflect.get(globalThis, name)]),
+    );
+    Object.assign(globalThis, globals);
+    try {
+      const { createRoot } = await import('react-dom/client');
+      const main = dom.window.document.querySelector('main');
+      assert.ok(main);
+      const root = createRoot(main);
+      const history = new CommitHistory(100);
+      const places = new ReportedPlaces();
+      const reported: { hash: string; offset: number }[] = [];
+      let currentTop = 0;
+      const virtualizer = {
+        getVirtualItems: () => [
+          {
+            index: 10,
+            start: 10 * commitRowHeight,
+            end: 11 * commitRowHeight,
+          },
+        ],
+        scrollToIndex: () => undefined,
+        scrollToOffset: () => undefined,
+        getOffsetForIndex: () => [0, 'start'] as const,
+        getTotalSize: () => 100 * commitRowHeight,
+        measure: () => undefined,
+      };
+      let listElement: HTMLDivElement | null = null;
+      function Probe({ version }: { version: number }) {
+        const listRef = useRef<HTMLDivElement>(null);
+        useListPlace({
+          listRef,
+          worktree: '/repo',
+          history,
+          version,
+          offset: 1,
+          filtered: false,
+          scrollTarget: undefined,
+          line: commitRowHeight,
+          virtualizer,
+          scrollTop: () => currentTop,
+          places,
+          onScrolled: (hash, offset) => reported.push({ hash, offset }),
+        });
+        return (
+          <div
+            ref={(el) => {
+              listRef.current = el;
+              listElement = el;
+            }}
+          />
+        );
+      }
+
+      await act(async () => {
+        renderIn(root, <Probe version={0} />);
+      });
+      currentTop = 10 * commitRowHeight + 5;
+      await act(async () => {
+        listElement?.dispatchEvent(new dom.window.Event('scroll'));
+      });
+      vi.advanceTimersByTime(50);
+      history.add(9, [commitInfo('loaded-commit')]);
+      await act(async () => {
+        renderIn(root, <Probe version={1} />);
+      });
+      vi.advanceTimersByTime(150);
+      assert.deepStrictEqual(reported, [{ hash: 'loaded-commit', offset: 5 }]);
+      await act(async () => root.unmount());
+    } finally {
+      Object.assign(globalThis, before);
+      vi.useRealTimers();
+    }
+  });
 });

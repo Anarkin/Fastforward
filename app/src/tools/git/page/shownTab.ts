@@ -70,6 +70,8 @@ export interface TabView {
   readonly forward: readonly NavigationEntry[];
   readonly hashLookup: GitToWebviewOf<'hashLookup'> | undefined;
   readonly commitSearch: GitToWebviewOf<'commitSearch'> | undefined;
+  readonly searchGeneration: number | undefined;
+  readonly searchSolo: boolean | undefined;
   readonly error: Sentence | undefined;
   readonly prefetched: Prefetched | undefined;
 }
@@ -134,6 +136,8 @@ export const emptyTabView: TabView = {
   forward: [],
   hashLookup: undefined,
   commitSearch: undefined,
+  searchGeneration: undefined,
+  searchSolo: undefined,
   error: undefined,
   prefetched: undefined,
 };
@@ -258,7 +262,9 @@ export function reduceTabView(state: TabView, action: TabAction): TabView {
         action.crowded,
       );
       history.add(action.start, action.commits, action.graph);
-      const generationChanged = action.generation !== state.history?.generation;
+      const generationChanged =
+        action.generation !==
+        (state.history?.generation ?? state.searchGeneration);
       return {
         ...state,
         history,
@@ -266,6 +272,8 @@ export function reduceTabView(state: TabView, action: TabAction): TabView {
         ...(generationChanged && {
           commitSearch: undefined,
           hashLookup: undefined,
+          searchGeneration: undefined,
+          searchSolo: undefined,
         }),
       };
     }
