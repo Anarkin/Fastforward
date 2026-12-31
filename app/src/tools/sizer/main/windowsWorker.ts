@@ -8,7 +8,11 @@ import { definitionsIn, type Koffi } from '../../../lib/main/koffiDefinitions';
 import { loadKoffi } from '../../../lib/main/unpacked';
 import type { Box, Size } from '../../../lib/shared/geometry';
 import { ownPropertyOf } from '../../../lib/shared/objects';
-import { clampedWindowOrigin, metricsFromPhysical } from '../shared/geometry';
+import {
+  clampedWindowOrigin,
+  metricsFromPhysical,
+  restoredResizeTarget,
+} from '../shared/geometry';
 import type { ResizeResult, WindowTarget } from './tool';
 import {
   sizerWorkerCloseAt,
@@ -448,10 +452,23 @@ function runWorker(
       const borderBottom = clampBorder(
         current.outer.bottom - current.visible.bottom,
       );
+      const target = restoredResizeTarget(
+        {
+          visible: { x: initial.visible.left, y: initial.visible.top },
+          monitor: initial.monitor,
+          workArea: initial.workArea,
+        },
+        {
+          visible: { x: current.visible.left, y: current.visible.top },
+          monitor: current.monitor,
+          workArea: current.workArea,
+        },
+        zoomed || arranged,
+      );
       const origin = clampedWindowOrigin(
-        { x: current.visible.left, y: current.visible.top },
+        target.origin,
         physical,
-        current.workArea,
+        target.workArea,
       );
       setLastError(0);
       const ok =

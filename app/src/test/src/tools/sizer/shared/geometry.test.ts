@@ -8,6 +8,7 @@ import {
   pillWindowBounds,
   popupWindowBounds,
   presetTargetMetrics,
+  restoredResizeTarget,
   scalePercent,
 } from '../../../../../tools/sizer/shared/geometry';
 
@@ -104,5 +105,39 @@ suite('sizer geometry', () => {
       ),
       { left: 490, top: 384, width: 220, height: 32 },
     );
+  });
+
+  test('anchors restored maximized or snapped windows to the initial monitor when SW_RESTORE moves them to another monitor', () => {
+    const monitorB = { left: 1920, top: 0, width: 2560, height: 1440 };
+    const workB = { left: 1920, top: 0, width: 2560, height: 1400 };
+    const monitorA = { left: 0, top: 0, width: 1920, height: 1080 };
+    const workA = { left: 0, top: 0, width: 1920, height: 1040 };
+    const initial = {
+      visible: { x: 1920, y: 0 },
+      monitor: monitorB,
+      workArea: workB,
+    };
+    const jumped = {
+      visible: { x: 100, y: 100 },
+      monitor: monitorA,
+      workArea: workA,
+    };
+    assert.deepStrictEqual(restoredResizeTarget(initial, jumped, true), {
+      origin: initial.visible,
+      workArea: workB,
+    });
+    assert.deepStrictEqual(restoredResizeTarget(initial, jumped, false), {
+      origin: jumped.visible,
+      workArea: workA,
+    });
+    const stayed = {
+      visible: { x: 2000, y: 80 },
+      monitor: { ...monitorB },
+      workArea: { ...workB },
+    };
+    assert.deepStrictEqual(restoredResizeTarget(initial, stayed, true), {
+      origin: stayed.visible,
+      workArea: workB,
+    });
   });
 });

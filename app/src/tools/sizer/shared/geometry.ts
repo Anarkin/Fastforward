@@ -65,6 +65,33 @@ export function presetTargetMetrics(
     : metricsFromPhysical(preset, scaleFactor);
 }
 
+function sameBox(one: Box, other: Box): boolean {
+  return (
+    one.left === other.left &&
+    one.top === other.top &&
+    one.width === other.width &&
+    one.height === other.height
+  );
+}
+
+export function restoredResizeTarget(
+  initial: {
+    readonly visible: Point;
+    readonly monitor: Box;
+    readonly workArea: Box;
+  },
+  current: {
+    readonly visible: Point;
+    readonly monitor: Box;
+    readonly workArea: Box;
+  },
+  wasRestored: boolean,
+): { readonly origin: Point; readonly workArea: Box } {
+  return wasRestored && !sameBox(current.monitor, initial.monitor)
+    ? { origin: initial.visible, workArea: initial.workArea }
+    : { origin: current.visible, workArea: current.workArea };
+}
+
 export function clampedWindowOrigin(
   currentOrigin: Point,
   targetSize: Size,

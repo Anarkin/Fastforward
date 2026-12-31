@@ -375,8 +375,22 @@ export function sizerToolOf({
       syncExcludedHandles();
     });
     const loaded = win.loadURL(sizerOverlayPage).then(
-      () => readyGate.promise.then((ok) => ok && !win.isDestroyed()),
-      () => false,
+      () =>
+        readyGate.promise.then((ok) => {
+          if (ok && !win.isDestroyed()) {
+            return true;
+          }
+          if (!win.isDestroyed()) {
+            win.destroy();
+          }
+          return false;
+        }),
+      () => {
+        if (!win.isDestroyed()) {
+          win.destroy();
+        }
+        return false;
+      },
     );
     const entry: OverlayEntry = { window: win, ready: loaded };
     if (isPopup) {
