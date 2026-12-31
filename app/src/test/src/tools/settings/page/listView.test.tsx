@@ -322,5 +322,120 @@ suite(
         }
       });
     });
+
+    test('keeps a newly added input visible in a tall record instead of scrolling back to the record top', async () => {
+      await withDom(async (dom, container) => {
+        const { createRoot } = await import('react-dom/client');
+        const shell = createShellStore(noop, {
+          textView: defaultSettings().text,
+          scrolling: { wheelRows: 10, smooth: false, smoothSnap: false },
+        });
+        let emit: ((message: SettingsToWebview) => void) | undefined;
+        const root = createRoot(container);
+        try {
+          await act(async () => {
+            root.render(
+              <ShellStore.Provider value={shell}>
+                <SettingsTool
+                  active
+                  post={noop}
+                  listen={(handler) => {
+                    emit = handler;
+                    return noop;
+                  }}
+                />
+              </ShellStore.Provider>,
+            );
+          });
+          assert.ok(emit);
+          const send = emit;
+          await act(async () => {
+            send({ type: 'show', tab: '1' });
+            send({
+              type: 'listed',
+              settings: [
+                editorFilesSetting([{ extensions: ['.sh'], endOfLine: 'lf' }]),
+              ],
+              problems: [],
+              changeable: true,
+            });
+          });
+          const list = container.querySelector<HTMLElement>('.settings-list');
+          const record =
+            container.querySelector<HTMLElement>('.setting-record');
+          assert.ok(list && record);
+          let scrollTop = 300;
+          Object.defineProperty(list, 'clientHeight', {
+            value: 400,
+            configurable: true,
+          });
+          Object.defineProperty(list, 'scrollTop', {
+            get: () => scrollTop,
+            set: (next: number) => {
+              scrollTop = Math.max(0, next);
+            },
+            configurable: true,
+          });
+          Reflect.set(list, 'getBoundingClientRect', () => ({
+            top: 0,
+            bottom: 400,
+            height: 400,
+          }));
+          Reflect.set(record, 'getBoundingClientRect', () => ({
+            top: 100 - scrollTop,
+            bottom: 900 - scrollTop,
+            height: 800,
+          }));
+
+          const expand =
+            record.querySelector<HTMLButtonElement>('.setting-expand');
+          assert.ok(expand);
+          await act(async () => {
+            expand.click();
+          });
+          const addExt = record.querySelector<HTMLButtonElement>(
+            '[data-focus-name="tools.editor.files[0].extensions.add"]',
+          );
+          assert.ok(addExt);
+          const origProto: unknown = Reflect.get(
+            dom.window.HTMLInputElement.prototype,
+            'getBoundingClientRect',
+          );
+          Reflect.set(
+            dom.window.HTMLInputElement.prototype,
+            'getBoundingClientRect',
+            function (this: HTMLInputElement) {
+              if (
+                this.getAttribute('data-focus-name') ===
+                'tools.editor.files[0].extensions[1]'
+              ) {
+                return {
+                  top: 720 - scrollTop,
+                  bottom: 750 - scrollTop,
+                  height: 30,
+                };
+              }
+              return typeof origProto === 'function'
+                ? Reflect.apply(origProto, this, [])
+                : { top: 0, bottom: 0, height: 0 };
+            },
+          );
+          try {
+            await act(async () => {
+              addExt.click();
+            });
+          } finally {
+            Reflect.set(
+              dom.window.HTMLInputElement.prototype,
+              'getBoundingClientRect',
+              origProto,
+            );
+          }
+          assert.strictEqual(scrollTop, 350);
+        } finally {
+          await act(async () => root.unmount());
+        }
+      });
+    });
   },
 );

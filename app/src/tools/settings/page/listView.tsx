@@ -64,16 +64,21 @@ function reachField(pane: HTMLElement, field: string): boolean {
     return false;
   }
   part.focus({ preventScroll: true });
-  const top = topIn(
-    pane,
-    part.closest('.setting-record') ?? part.closest('.setting-row') ?? part,
-  );
+  const container =
+    part.closest('.setting-record') ?? part.closest('.setting-row') ?? part;
+  const containerTop = topIn(pane, container);
+  const partTop = topIn(pane, part);
   const bottom =
     part.getBoundingClientRect().bottom -
     pane.getBoundingClientRect().top +
     pane.scrollTop;
-  if (top < pane.scrollTop || bottom > pane.scrollTop + pane.clientHeight) {
-    pane.scrollTop = top;
+  const fitsContainer = bottom - containerTop <= pane.clientHeight;
+  if (partTop < pane.scrollTop) {
+    pane.scrollTop = fitsContainer ? containerTop : partTop;
+  } else if (bottom > pane.scrollTop + pane.clientHeight) {
+    pane.scrollTop = fitsContainer
+      ? containerTop
+      : Math.max(containerTop, bottom - pane.clientHeight);
   }
   return true;
 }

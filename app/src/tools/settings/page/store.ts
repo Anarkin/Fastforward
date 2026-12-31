@@ -61,6 +61,13 @@ const keptView = (view: SettingsView): Infer<typeof settingsViewSchema> => {
   };
 };
 
+const hidden = () => ({
+  tab: undefined,
+  section: undefined,
+  wanted: undefined,
+  sent: new Map<string, readonly SentChange[]>(),
+});
+
 export function createSettingsStore(
   post: (message: SettingsToHost) => void,
   initial: Partial<SettingsSource> = {},
@@ -108,11 +115,6 @@ export function createSettingsStore(
         }));
       }
     };
-    const hidden = {
-      tab: undefined,
-      section: undefined,
-      wanted: undefined,
-    };
     const actions: SettingsActions = {
       receive: (message) => {
         const leaving = get().tab;
@@ -122,11 +124,11 @@ export function createSettingsStore(
             set({ tab: message.tab });
             break;
           case 'hide':
-            set(hidden);
+            set(hidden());
             break;
           case 'closed':
             if (leaving === message.tab) {
-              set(hidden);
+              set(hidden());
             }
             tabs.closed(message.tab);
             break;

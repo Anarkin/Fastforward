@@ -403,4 +403,29 @@ suite('Settings store', () => {
       from: ['/a', '/b'],
     });
   });
+
+  test('clears in-flight sent queue on hide and closed so later refusals are not swallowed', () => {
+    const { state, view } = opened();
+    state().change('cursor.width', 99);
+    assert.strictEqual(state().sent.get('cursor.width')?.length, 1);
+
+    state().receive({ type: 'hide' });
+    assert.strictEqual(state().sent.size, 0);
+
+    state().receive({ type: 'show', tab: '1' });
+    state().receive(listed(width(2), bookmarks([])));
+    state().change('cursor.width', 99);
+    state().receive({
+      type: 'refused',
+      path: 'cursor.width',
+      problems: ['too wide'],
+    });
+    assert.deepStrictEqual(view().drafts['cursor.width']?.refused, [
+      'too wide',
+    ]);
+
+    state().change('cursor.width', 88);
+    state().receive({ type: 'closed', tab: '1' });
+    assert.strictEqual(state().sent.size, 0);
+  });
 });
