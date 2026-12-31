@@ -7,7 +7,12 @@ import {
   framedArea,
   viewSize,
 } from '../../../../../tools/paint/page/fitting';
-import { canvasSizeLimit } from '../../../../../tools/paint/shared/canvas';
+import {
+  canvasSizeLimit,
+  clampedBlankSize,
+  maxBlankPixels,
+} from '../../../../../tools/paint/shared/canvas';
+import { paintToHostDecoder } from '../../../../../tools/paint/shared/protocol';
 
 suite('Paint fitting', () => {
   test('fits the canvas into the view with room around it for the handles that resize it, as they stand outside of it, and never draws it larger than it is', () => {
@@ -53,10 +58,22 @@ suite('Paint fitting', () => {
       width: 1,
       height: 1,
     });
-    assert.deepStrictEqual(blankSize({ width: 99_999, height: 99_999 }, 1), {
-      width: canvasSizeLimit,
-      height: canvasSizeLimit,
-    });
+    const maxSized = blankSize({ width: 99_999, height: 99_999 }, 1);
+    assert.deepStrictEqual(
+      maxSized,
+      clampedBlankSize({ width: canvasSizeLimit, height: canvasSizeLimit }),
+    );
+    assert.ok(maxSized.width * maxSized.height <= maxBlankPixels);
+    assert.notStrictEqual(
+      paintToHostDecoder.decode({ type: 'sizeBlank', tab: 't1', ...maxSized }),
+      undefined,
+    );
+    const wide8k = blankSize({ width: 7680, height: 4800 }, 1);
+    assert.ok(wide8k.width * wide8k.height <= maxBlankPixels);
+    assert.notStrictEqual(
+      paintToHostDecoder.decode({ type: 'sizeBlank', tab: 't1', ...wide8k }),
+      undefined,
+    );
     assert.strictEqual(
       blankSize({ width: 1000 / 1.1, height: 500 }, 1.1).width,
       973,

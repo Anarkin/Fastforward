@@ -105,6 +105,7 @@ export interface Actions {
     targetTab?: string,
     overwrite?: boolean,
   ) => void;
+  readonly saveActive: (overwrite?: boolean) => void;
   readonly answerChanged: (tab: string) => void;
   readonly readAgain: (tab: string) => void;
   readonly saveToFolder: (
@@ -112,7 +113,9 @@ export interface Actions {
     revision?: number,
     targetTab?: string,
   ) => void;
+  readonly saveActiveToFolder: () => void;
   readonly copyImage: (png?: Uint8Array, targetTab?: string) => void;
+  readonly copyActiveImage: () => void;
   readonly refresh: () => void;
   readonly sizeBlank: (size: Size) => void;
   readonly keepDimensions: (tab: string, size: Size) => void;

@@ -148,6 +148,10 @@ export function harness({
       clipboardImage = next;
     },
     tabs: () => tabs,
+    closeTab: (tab: Tab) => {
+      tabs = tabs.filter((each) => each.id !== tab.id);
+      tool.closed(page, tab);
+    },
     realSize: () => realSize,
   };
 }

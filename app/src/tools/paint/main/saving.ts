@@ -160,12 +160,11 @@ function saveFailureOf(error: unknown): Sentence {
         : reasonOf(error);
 }
 
-async function keepVersionOnDisk(
+function setVersionOnDisk(
   host: PaintSaveHost,
   tabId: string,
-  file: string,
-): Promise<void> {
-  const version = await statVersion(host.access, file);
+  version: string | undefined,
+): void {
   if (version === undefined) {
     host.onDisk.delete(tabId);
   } else {
@@ -347,6 +346,9 @@ export async function saveInPlace(
     });
     return false;
   }
+  if (host.paintTabOf(tabId) === undefined) {
+    return false;
+  }
   if (kept.metadataLost !== undefined) {
     if (baseBytes === undefined) {
       host.sessions.setHasMetadata(tabId, false);
@@ -356,10 +358,11 @@ export async function saveInPlace(
       message: strings.paint.metadataLost(source, kept.metadataLost),
     });
   }
+  const diskVersion = await statVersion(host.access, source);
   if (host.paintTabOf(tabId) === undefined) {
     return false;
   }
-  await keepVersionOnDisk(host, tabId, source);
+  setVersionOnDisk(host, tabId, diskVersion);
   session.savedRevision = targetRevision;
   if (!hasEdits(session) && session.revision === session.savedRevision) {
     session.baseBytes = undefined;
@@ -434,12 +437,16 @@ export async function saveToFolder(
       });
       target = reserved.path;
       await host.access.saveFile(target, toWrite);
-      if (host.captures.get(tabId) !== capture) {
+      const diskVersion = await statVersion(host.access, target);
+      if (
+        host.captures.get(tabId) !== capture ||
+        host.paintTabOf(tabId) === undefined
+      ) {
         return false;
       }
       host.captures.delete(tabId);
+      setVersionOnDisk(host, tabId, diskVersion);
       const latestSession = host.sessions.get(tabId);
-      await keepVersionOnDisk(host, tabId, target);
       if (latestSession !== undefined) {
         latestSession.savedRevision = targetRevision;
         if (
@@ -560,11 +567,12 @@ export async function saveToFolder(
     reserved = await host.reserveSavePath(folder, extension, { at });
     target = reserved.path;
     await host.access.saveFile(target, toWrite);
+    const diskVersion = await statVersion(host.access, target);
     if (host.paintTabOf(tabId) === undefined) {
       return false;
     }
+    setVersionOnDisk(host, tabId, diskVersion);
     const latestSession = host.sessions.get(tabId);
-    await keepVersionOnDisk(host, tabId, target);
     if (latestSession !== undefined) {
       latestSession.savedRevision = targetRevision;
       if (

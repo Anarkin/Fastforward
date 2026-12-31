@@ -12,6 +12,8 @@ import {
   isCurrentTabDirty,
 } from '../../../../../tools/paint/page/store';
 
+const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
 function openTab(post: (msg: PaintToHost) => void) {
   const store = createPaintStore(post);
   store.getState().receive({
@@ -224,5 +226,151 @@ suite('Paint page store snapshot sync and limits', () => {
       store.getState().tabs.get('t1')?.history?.future.length,
       futureBefore,
     );
+  });
+
+  test('breaks nudge merge history when saveToFolder advances savedRevision via a painting snapshot', () => {
+    const store = createPaintStore(() => undefined);
+    store.getState().receive({
+      type: 'show',
+      tab: 'c1',
+      file: '/saves/cap.png',
+      unsaved: true,
+    });
+    store.getState().receive({
+      type: 'painting',
+      tab: 'c1',
+      file: '/saves/cap.png',
+      unsaved: true,
+      size: 100,
+      version: 'cap:0',
+      objects: [],
+      revision: 0,
+      savedRevision: 0,
+    });
+    store.getState().addObject(sampleRect);
+    store.getState().nudgeSelected(5, 0);
+    const savedRev =
+      store.getState().tabs.get('c1')?.history?.present.revision ?? 0;
+    const savedX = currentTabObjects(store.getState())[0]?.x;
+    assert.strictEqual(savedX, 15);
+
+    store.getState().receive({
+      type: 'painting',
+      tab: 'c1',
+      file: '/saves/cap.png',
+      size: 120,
+      version: 'cap:0',
+      objects: currentTabObjects(store.getState()),
+      revision: savedRev,
+      savedRevision: savedRev,
+    });
+    assert.strictEqual(isCurrentTabDirty(store.getState()), false);
+
+    store.getState().nudgeSelected(5, 0);
+    assert.strictEqual(currentTabObjects(store.getState())[0]?.x, 20);
+    assert.strictEqual(isCurrentTabDirty(store.getState()), true);
+
+    store.getState().undo();
+    assert.strictEqual(currentTabObjects(store.getState())[0]?.x, 15);
+    assert.strictEqual(isCurrentTabDirty(store.getState()), false);
+  });
+
+  test('discards stale async save, saveToFolder, and copyImage renders superseded by newer saves, reloads, close, or copies', async () => {
+    const posted: PaintToHost[] = [];
+    const store = openTab((message) => posted.push(message));
+    const pending: {
+      readonly resolve: (bytes: Uint8Array | undefined) => void;
+    }[] = [];
+    store.getState().registerRenderer(
+      't1',
+      () =>
+        new Promise<Uint8Array | undefined>((resolve) => {
+          pending.push({ resolve });
+        }),
+    );
+    store.getState().addObject(sampleRect);
+    posted.length = 0;
+    store.getState().saveActive();
+    assert.strictEqual(pending.length, 1);
+
+    store.getState().undo();
+    store.getState().addObject(samplePencil);
+    store.getState().saveActive();
+    assert.strictEqual(pending.length, 2);
+
+    pending[1]?.resolve(new Uint8Array([2]));
+    await flush();
+    pending[0]?.resolve(new Uint8Array([1]));
+    await flush();
+    assert.deepStrictEqual(
+      posted.filter((message) => message.type === 'save'),
+      [{ type: 'save', tab: 't1', bytes: new Uint8Array([2]), revision: 2 }],
+    );
+
+    posted.length = 0;
+    store.getState().saveActive();
+    assert.strictEqual(pending.length, 3);
+    store.getState().readAgain('t1');
+    pending[2]?.resolve(new Uint8Array([3]));
+    await flush();
+    assert.deepStrictEqual(
+      posted.filter((message) => message.type === 'save'),
+      [],
+    );
+
+    posted.length = 0;
+    store.getState().selectObject(undefined);
+    store.getState().copyActiveImage();
+    assert.strictEqual(pending.length, 4);
+    store.getState().selectObject(samplePencil.id);
+    assert.strictEqual(store.getState().copySelectedObject(), true);
+    pending[3]?.resolve(new Uint8Array([4]));
+    await flush();
+    assert.deepStrictEqual(
+      posted.filter((message) => message.type === 'copyImage'),
+      [],
+    );
+
+    posted.length = 0;
+    store.getState().selectObject(undefined);
+    store.getState().copyActiveImage();
+    assert.strictEqual(pending.length, 5);
+    store.getState().saveActive();
+    assert.strictEqual(pending.length, 6);
+    pending[4]?.resolve(new Uint8Array([5]));
+    pending[5]?.resolve(new Uint8Array([6]));
+    await flush();
+    assert.strictEqual(
+      posted.filter((message) => message.type === 'copyImage').length,
+      1,
+    );
+    assert.strictEqual(
+      posted.filter((message) => message.type === 'save').length,
+      1,
+    );
+
+    posted.length = 0;
+    store.getState().saveActiveToFolder();
+    assert.strictEqual(pending.length, 7);
+    store.getState().receive({ type: 'closed', tab: 't1' });
+    pending[6]?.resolve(new Uint8Array([7]));
+    await flush();
+    assert.deepStrictEqual(
+      posted.filter((message) => message.type === 'saveToFolder'),
+      [],
+    );
+
+    const failingPosted: PaintToHost[] = [];
+    const failingStore = openTab((message) => failingPosted.push(message));
+    failingStore
+      .getState()
+      .registerRenderer('t1', () => Promise.reject(new Error('canvas failed')));
+    failingStore.getState().addObject(sampleRect);
+    failingPosted.length = 0;
+    failingStore.getState().saveActive();
+    await flush();
+    assert.deepStrictEqual(failingPosted, [
+      { type: 'save', tab: 't1', revision: 1 },
+    ]);
   });
 });

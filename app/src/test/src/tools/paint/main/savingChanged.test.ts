@@ -480,4 +480,160 @@ suite('What a save of a painting writes', () => {
     assert.deepStrictEqual(h.saved.get(root1), png(10));
     assert.deepStrictEqual(h.saved.get(root2), png(20));
   });
+
+  test('awaits post-save statVersion before liveness checks and session reads so mid-stat edits keep baseBytes and mid-stat closes do not leak onDisk or setRoot', async () => {
+    const h = harness();
+    await h.tool.openCapture(png(1, 2));
+    const captureTab = h.tabs()[0];
+    assert.ok(captureTab !== undefined);
+    const initialVersion = h.sent.findLast(
+      (message) => message.type === 'painting',
+    )?.version;
+    const access: unknown = Reflect.get(h.tool, 'access');
+    const origStat: unknown = Reflect.get(Object(access), 'statFile');
+    assert.ok(typeof origStat === 'function');
+    const statEntered = Promise.withResolvers<void>();
+    const statGate = Promise.withResolvers<void>();
+    Reflect.set(Object(access), 'statFile', async (target: string) => {
+      statEntered.resolve();
+      await statGate.promise;
+      return Reflect.apply(origStat, access, [target]);
+    });
+
+    const savingCapture = h.tool.receive(h.page, {
+      type: 'saveToFolder',
+      tab: captureTab.id,
+      revision: 0,
+    });
+    await statEntered.promise;
+    await h.tool.receive(h.page, {
+      type: 'syncObjects',
+      tab: captureTab.id,
+      objects: [box],
+      revision: 1,
+    });
+    statGate.resolve();
+    await savingCapture;
+
+    const afterCaptureSave = h.sent.findLast(
+      (message) => message.type === 'painting',
+    );
+    assert.strictEqual(afterCaptureSave?.version, initialVersion);
+    assert.strictEqual(h.tool.unsaved.has(captureTab), true);
+
+    const closedCase = await opened(png(9));
+    await closedCase.draw(1);
+    await closedCase.draw(0, []);
+    const closedAccess: unknown = Reflect.get(closedCase.tool, 'access');
+    const closedOrigSave: unknown = Reflect.get(
+      Object(closedAccess),
+      'saveFile',
+    );
+    const closedOrigStat: unknown = Reflect.get(
+      Object(closedAccess),
+      'statFile',
+    );
+    assert.ok(typeof closedOrigSave === 'function');
+    assert.ok(typeof closedOrigStat === 'function');
+    let closedWrote = false;
+    let closedPostSaveStatted = false;
+    const closeStatEntered = Promise.withResolvers<void>();
+    const closeStatGate = Promise.withResolvers<void>();
+    Reflect.set(
+      Object(closedAccess),
+      'saveFile',
+      async (target: string, bytes: Uint8Array) => {
+        await Reflect.apply(closedOrigSave, closedAccess, [target, bytes]);
+        closedWrote = true;
+      },
+    );
+    Reflect.set(Object(closedAccess), 'statFile', async (target: string) => {
+      if (closedWrote && !closedPostSaveStatted) {
+        closedPostSaveStatted = true;
+        closeStatEntered.resolve();
+        await closeStatGate.promise;
+      }
+      return Reflect.apply(closedOrigStat, closedAccess, [target]);
+    });
+
+    const inPlace = closedCase.save(png(9), 0);
+    await closeStatEntered.promise;
+    assert.strictEqual(closedWrote, true);
+    closedCase.closeTab(closedCase.tab);
+    closeStatGate.resolve();
+    await inPlace;
+
+    const onDisk: unknown = Reflect.get(closedCase.tool, 'onDisk');
+    const servedBases: unknown = Reflect.get(closedCase.tool, 'servedBases');
+    assert.ok(onDisk instanceof Map);
+    assert.strictEqual(onDisk.has(closedCase.tab.id), false);
+    assert.ok(typeof servedBases === 'object' && servedBases !== null);
+    const getServed: unknown = Reflect.get(servedBases, 'get');
+    assert.ok(typeof getServed === 'function');
+    assert.strictEqual(
+      Reflect.apply(getServed, servedBases, [closedCase.tab.id]),
+      undefined,
+    );
+
+    const folderClosed = harness();
+    await folderClosed.tool.openCapture(png(7, 8));
+    const folderTab = folderClosed.tabs()[0];
+    assert.ok(folderTab !== undefined);
+    const folderShell: unknown = Reflect.get(folderClosed.tool, 'shell');
+    let setRootCalls = 0;
+    assert.ok(typeof folderShell === 'object' && folderShell !== null);
+    const origSetRoot: unknown = Reflect.get(folderShell, 'setRoot');
+    assert.ok(typeof origSetRoot === 'function');
+    Reflect.set(folderShell, 'setRoot', (id: string, root: string) => {
+      setRootCalls += 1;
+      Reflect.apply(origSetRoot, folderShell, [id, root]);
+    });
+    const folderAccess: unknown = Reflect.get(folderClosed.tool, 'access');
+    const folderOrigSave: unknown = Reflect.get(
+      Object(folderAccess),
+      'saveFile',
+    );
+    const folderOrigStat: unknown = Reflect.get(
+      Object(folderAccess),
+      'statFile',
+    );
+    assert.ok(typeof folderOrigSave === 'function');
+    assert.ok(typeof folderOrigStat === 'function');
+    let folderWrote = false;
+    let folderPostSaveStatted = false;
+    const folderStatEntered = Promise.withResolvers<void>();
+    const folderStatGate = Promise.withResolvers<void>();
+    Reflect.set(
+      Object(folderAccess),
+      'saveFile',
+      async (target: string, bytes: Uint8Array) => {
+        await Reflect.apply(folderOrigSave, folderAccess, [target, bytes]);
+        folderWrote = true;
+      },
+    );
+    Reflect.set(Object(folderAccess), 'statFile', async (target: string) => {
+      if (folderWrote && !folderPostSaveStatted) {
+        folderPostSaveStatted = true;
+        folderStatEntered.resolve();
+        await folderStatGate.promise;
+      }
+      return Reflect.apply(folderOrigStat, folderAccess, [target]);
+    });
+
+    const savingFolder = folderClosed.tool.receive(folderClosed.page, {
+      type: 'saveToFolder',
+      tab: folderTab.id,
+      revision: 0,
+    });
+    await folderStatEntered.promise;
+    assert.strictEqual(folderWrote, true);
+    folderClosed.closeTab(folderTab);
+    folderStatGate.resolve();
+    await savingFolder;
+
+    const folderOnDisk: unknown = Reflect.get(folderClosed.tool, 'onDisk');
+    assert.ok(folderOnDisk instanceof Map);
+    assert.strictEqual(folderOnDisk.has(folderTab.id), false);
+    assert.strictEqual(setRootCalls, 0);
+  });
 });

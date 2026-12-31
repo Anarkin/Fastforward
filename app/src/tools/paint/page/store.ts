@@ -1,15 +1,20 @@
 import { createContext, useContext } from 'react';
 import { createStore, useStore, type StoreApi } from 'zustand';
 import { TabLife } from '../../../lib/page/tabLife';
+import { paintImageType } from '../../../lib/shared/paintFiles';
 import { strings } from '../../../lib/shared/strings';
 import { noViews, type ToolViews } from '../../../shell/page/toolViews';
-import { paintCanvasSchema, resizeScene } from '../shared/canvas';
+import { hasEdits, paintCanvasSchema, resizeScene } from '../shared/canvas';
 import { paintedImageUrl } from '../shared/images';
 import { withinObjectLimits, type PaintObject } from '../shared/objects';
 import type { PaintedView, PaintToHost } from '../shared/protocol';
 import { breakMerge, commitScene, createHistory } from './history';
 import { reordered } from './layerOrder';
-import { loadImageElement, renderSceneToBytes } from './render';
+import {
+  loadImageElement,
+  needsPngTranscode,
+  renderSceneToBytes,
+} from './render';
 import {
   defaults,
   type Actions,
@@ -39,7 +44,6 @@ export {
   currentTabAssetKey,
   currentTabCanvasSize,
   currentTabObjects,
-  currentTabRevision,
   currentTabScene,
   isCurrentTabDirty,
 };
@@ -75,6 +79,13 @@ function paintingOf(
   return painting;
 }
 
+function targetMimeType(file: string | undefined, unsaved: boolean): string {
+  if (unsaved || file === undefined) {
+    return 'image/png';
+  }
+  return paintImageType(file) ?? 'image/png';
+}
+
 export function createPaintStore(
   post: (message: PaintToHost) => void,
   initial: Partial<Source> = {},
@@ -84,6 +95,21 @@ export function createPaintStore(
   const editBases = new Map<string, readonly PaintObject[]>();
   const drags = new Map<string, ObjectDrag>();
   const maxSyncedRevisions = new Map<string, number>();
+  let nextGeneration = 0;
+  const sessionGenerations = new Map<string, number>();
+  const saveGenerations = new Map<string, number>();
+  let copyGeneration = 0;
+  const bumpSession = (tab: string): number => {
+    const next = ++nextGeneration;
+    sessionGenerations.set(tab, next);
+    return next;
+  };
+  const bumpSave = (tab: string): number => {
+    const next = ++nextGeneration;
+    saveGenerations.set(tab, next);
+    return next;
+  };
+  const bumpCopy = (): number => ++copyGeneration;
 
   return createStore<State>()((set, get) => {
     const syncTab = (
@@ -115,7 +141,10 @@ export function createPaintStore(
       get,
       updateTab,
       syncTab,
-      onObjectCopied: (tab) => post({ type: 'objectCopied', tab }),
+      onObjectCopied: (tab) => {
+        bumpCopy();
+        post({ type: 'objectCopied', tab });
+      },
       onPrefsChanged: (prefs) => post({ type: 'setPrefs', prefs }),
       onLimitReached: (tab) => post({ type: 'limitReached', tab }),
       editBases,
@@ -156,6 +185,8 @@ export function createPaintStore(
           drags.delete(tab);
           renderers.delete(tab);
           maxSyncedRevisions.delete(tab);
+          sessionGenerations.delete(tab);
+          saveGenerations.delete(tab);
           set((state) => ({ tabs: without(state.tabs, tab) }));
         },
       },
@@ -234,16 +265,25 @@ export function createPaintStore(
                 painting.reset !== true &&
                 sameVersion &&
                 (incomingRevision <= maxKnownRevision || matchesDraft);
-              if (!keepLocalHistory && painting.error === undefined) {
-                editBases.delete(painting.tab);
-                drags.delete(painting.tab);
-                maxSyncedRevisions.delete(painting.tab);
+              if (!keepLocalHistory) {
+                bumpSession(painting.tab);
+                if (painting.error === undefined) {
+                  editBases.delete(painting.tab);
+                  drags.delete(painting.tab);
+                  maxSyncedRevisions.delete(painting.tab);
+                }
               }
+              const savedAdvanced =
+                keepLocalHistory &&
+                ((existing.savedRevision ?? 0) !== incomingSavedRevision ||
+                  (previous?.unsaved === true && painting.unsaved !== true));
               const nextHistory =
                 painting.error !== undefined
                   ? existing?.history
                   : keepLocalHistory
-                    ? existing.history
+                    ? savedAdvanced
+                      ? breakMerge(existing.history)
+                      : existing.history
                     : createHistory(
                         incomingObjects,
                         incomingRevision,
@@ -373,6 +413,8 @@ export function createPaintStore(
             drags.delete(message.tab);
             renderers.delete(message.tab);
             maxSyncedRevisions.delete(message.tab);
+            sessionGenerations.delete(message.tab);
+            saveGenerations.delete(message.tab);
             if (get().tab === message.tab) {
               set({
                 tab: undefined,
@@ -407,19 +449,23 @@ export function createPaintStore(
         }
         editing.finishEditing(tab);
         const scene = currentTabScene(get());
-        const live = renderers.get(tab);
-        if (live !== undefined) {
-          return live(mimeType, scene);
-        }
-        if (painting?.version === undefined) {
+        try {
+          const live = renderers.get(tab);
+          if (live !== undefined) {
+            return await live(mimeType, scene);
+          }
+          if (painting?.version === undefined) {
+            return undefined;
+          }
+          const img = await loadImageElement(
+            paintedImageUrl(tab, painting.version),
+          );
+          return img === undefined
+            ? undefined
+            : await renderSceneToBytes(img, scene, mimeType, { tab });
+        } catch {
           return undefined;
         }
-        const img = await loadImageElement(
-          paintedImageUrl(tab, painting.version),
-        );
-        return img === undefined
-          ? undefined
-          : renderSceneToBytes(img, scene, mimeType, { tab });
       },
       dragObject: (tab, id) => {
         editing.finishEditing(tab);
@@ -506,6 +552,7 @@ export function createPaintStore(
       save: (bytes, revision, targetTab, overwrite) => {
         const tab = targetTab ?? get().tab;
         if (tab !== undefined) {
+          bumpSave(tab);
           post({
             type: 'save',
             tab,
@@ -515,6 +562,37 @@ export function createPaintStore(
           });
         }
       },
+      saveActive: (overwrite = false) => {
+        get().endEditText();
+        const state = get();
+        const targetTab = state.tab;
+        if (targetTab === undefined || !isCurrentTabDirty(state)) {
+          return;
+        }
+        const revision = currentTabRevision(state);
+        if (!hasEdits(currentTabScene(state))) {
+          state.save(undefined, revision, targetTab, overwrite);
+          return;
+        }
+        const saveGen = bumpSave(targetTab);
+        const sessionGen = sessionGenerations.get(targetTab);
+        void state
+          .renderActive(targetMimeType(state.file, state.unsaved))
+          .then((bytes) => {
+            if (
+              saveGenerations.get(targetTab) === saveGen &&
+              sessionGenerations.get(targetTab) === sessionGen
+            ) {
+              post({
+                type: 'save',
+                tab: targetTab,
+                ...(bytes !== undefined && { bytes }),
+                revision,
+                ...(overwrite && { overwrite }),
+              });
+            }
+          });
+      },
       answerChanged: (tab) =>
         set((state) => ({
           tabs: updateTab(state.tabs, tab, (entry) => ({
@@ -522,10 +600,14 @@ export function createPaintStore(
             askingChanged: false,
           })),
         })),
-      readAgain: (tab) => post({ type: 'readAgain', tab }),
+      readAgain: (tab) => {
+        bumpSession(tab);
+        post({ type: 'readAgain', tab });
+      },
       saveToFolder: (bytes, revision, targetTab) => {
         const tab = targetTab ?? get().tab;
         if (tab !== undefined) {
+          bumpSave(tab);
           post({
             type: 'saveToFolder',
             tab,
@@ -534,15 +616,79 @@ export function createPaintStore(
           });
         }
       },
+      saveActiveToFolder: () => {
+        get().endEditText();
+        const state = get();
+        const targetTab = state.tab;
+        if (targetTab === undefined) {
+          return;
+        }
+        const revision = currentTabRevision(state);
+        if (!hasEdits(currentTabScene(state))) {
+          state.saveToFolder(undefined, revision, targetTab);
+          return;
+        }
+        const saveGen = bumpSave(targetTab);
+        const sessionGen = sessionGenerations.get(targetTab);
+        void state
+          .renderActive(targetMimeType(state.file, state.unsaved))
+          .then((bytes) => {
+            if (
+              saveGenerations.get(targetTab) === saveGen &&
+              sessionGenerations.get(targetTab) === sessionGen
+            ) {
+              post({
+                type: 'saveToFolder',
+                tab: targetTab,
+                ...(bytes !== undefined && { bytes }),
+                revision,
+              });
+            }
+          });
+      },
       copyImage: (png, targetTab) => {
         const tab = targetTab ?? get().tab;
         if (tab !== undefined) {
+          bumpCopy();
           post({
             type: 'copyImage',
             tab,
             ...(png !== undefined && { png }),
           });
         }
+      },
+      copyActiveImage: () => {
+        const state = get();
+        if (state.copySelectedObject()) {
+          return;
+        }
+        const targetTab = state.tab;
+        if (targetTab === undefined) {
+          return;
+        }
+        if (
+          !hasEdits(currentTabScene(state)) &&
+          !needsPngTranscode(state.file, state.unsaved)
+        ) {
+          state.copyImage(undefined, targetTab);
+          return;
+        }
+        const copyGen = bumpCopy();
+        const sessionGen = sessionGenerations.get(targetTab);
+        void state.renderActive('image/png').then((png) => {
+          if (
+            copyGeneration !== copyGen ||
+            !get().tabs.has(targetTab) ||
+            sessionGenerations.get(targetTab) !== sessionGen
+          ) {
+            return;
+          }
+          post({
+            type: 'copyImage',
+            tab: targetTab,
+            ...(png !== undefined && { png }),
+          });
+        });
       },
       requestPaste: (x, y) => {
         const { tab, clipboardObject, tabs: tabMap } = get();
@@ -563,6 +709,7 @@ export function createPaintStore(
       refresh: () => {
         const { tab } = get();
         if (tab !== undefined) {
+          bumpSession(tab);
           post({ type: 'refresh', tab });
         }
       },

@@ -1,5 +1,5 @@
 import * as assert from 'node:assert';
-import { suite, test } from 'vitest';
+import { suite, test, vi } from 'vitest';
 import {
   boxTextPadding,
   duplicateObject,
@@ -9,11 +9,13 @@ import {
   objectBounds,
   paintObjectsSchema,
   resizeBox,
+  withinObjectLimits,
   type BoxObject,
   type FillObject,
   type ImageObject,
   type PencilObject,
 } from '../../../../../tools/paint/shared/objects';
+import * as fillRuns from '../../../../../tools/paint/shared/fillRuns';
 import { encodeRuns } from '../../../../../tools/paint/shared/fillRuns';
 import {
   defaultPaintColor,
@@ -361,5 +363,57 @@ suite('Paint shared palette and objects', () => {
       hitTestObject([samplePencil], { x: 30, y: 30 }, 5),
       undefined,
     );
+  });
+
+  test('enforces total fill run byte limits before copying subarrays or scanning validFillRuns', () => {
+    const validSpy = vi.spyOn(fillRuns, 'validFillRuns');
+    try {
+      const shared = new ArrayBuffer(33 * 1024 * 1024 + 1);
+      const view = new Uint8Array(shared, 1, 33 * 1024 * 1024);
+      view.fill(0xff);
+      const fillItem = (id: string) => ({
+        id,
+        type: 'fill' as const,
+        color: '#00ff00',
+        x: 0,
+        y: 0,
+        width: 2,
+        height: 2,
+        runs: view,
+      });
+      assert.strictEqual(
+        paintObjectsSchema.decode([fillItem('f1'), fillItem('f2')]),
+        undefined,
+      );
+      assert.strictEqual(validSpy.mock.calls.length, 0);
+
+      const zeroOffset = new Uint8Array(1024 * 1024);
+      const manyFills = Array.from({ length: 65 }, (_, index) => ({
+        id: `m${index}`,
+        type: 'fill' as const,
+        color: '#00ff00',
+        x: 0,
+        y: 0,
+        width: 2,
+        height: 2,
+        runs: zeroOffset,
+      }));
+      assert.strictEqual(withinObjectLimits(manyFills), false);
+      assert.strictEqual(validSpy.mock.calls.length, 0);
+      assert.strictEqual(paintObjectsSchema.decode(manyFills), undefined);
+      assert.strictEqual(validSpy.mock.calls.length, 0);
+
+      const oversized = new ArrayBuffer(64 * 1024 * 1024 + 2);
+      const oversizedView = new Uint8Array(oversized, 1, 64 * 1024 * 1024 + 1);
+      assert.strictEqual(
+        paintObjectsSchema.decode([
+          { ...fillItem('big'), runs: oversizedView },
+        ]),
+        undefined,
+      );
+      assert.strictEqual(validSpy.mock.calls.length, 0);
+    } finally {
+      validSpy.mockRestore();
+    }
   });
 });

@@ -1,23 +1,13 @@
 import { useEffect, useState } from 'react';
-import { useStore, type StoreApi } from 'zustand';
+import { useStore } from 'zustand';
 import './style.css';
 import { useBinding } from '../../../lib/page/shortcuts';
-import { paintImageType } from '../../../lib/shared/paintFiles';
 import { useShellActions } from '../../../shell/page/store';
 import { noViews, type ToolViews } from '../../../shell/page/toolViews';
-import { hasEdits } from '../shared/canvas';
 import type { PaintToHost, PaintToWebview } from '../shared/protocol';
 import { paintKeymap } from './keymap';
 import { ChangedPrompt } from './changedPrompt';
-import { needsPngTranscode } from './render';
-import type { State } from './state';
-import {
-  createPaintStore,
-  currentTabRevision,
-  currentTabScene,
-  isCurrentTabDirty,
-  PaintStore,
-} from './store';
+import { createPaintStore, PaintStore } from './store';
 import { Surface } from './surface';
 
 function visibleOriginOf(): { readonly x: number; readonly y: number } {
@@ -49,31 +39,6 @@ function visibleOriginOf(): { readonly x: number; readonly y: number } {
     ),
   );
   return { x, y };
-}
-
-function targetMimeType(file: string | undefined, unsaved: boolean): string {
-  if (unsaved || file === undefined) {
-    return 'image/png';
-  }
-  return paintImageType(file) ?? 'image/png';
-}
-
-function saveShown(store: StoreApi<State>, overwrite = false): void {
-  store.getState().endEditText();
-  const state = store.getState();
-  const targetTab = state.tab;
-  if (targetTab === undefined || !isCurrentTabDirty(state)) {
-    return;
-  }
-  const revision = currentTabRevision(state);
-  if (!hasEdits(currentTabScene(state))) {
-    state.save(undefined, revision, targetTab, overwrite);
-    return;
-  }
-  const mimeType = targetMimeType(state.file, state.unsaved);
-  void state.renderActive(mimeType).then((bytes) => {
-    store.getState().save(bytes, revision, targetTab, overwrite);
-  });
 }
 
 export function PaintTool({
@@ -157,28 +122,14 @@ export function PaintTool({
   useBinding(
     paintKeymap.save,
     () => {
-      saveShown(store);
+      store.getState().saveActive();
     },
     editable,
   );
   useBinding(
     paintKeymap.saveToFolder,
     () => {
-      store.getState().endEditText();
-      const state = store.getState();
-      const targetTab = state.tab;
-      if (targetTab === undefined) {
-        return;
-      }
-      const revision = currentTabRevision(state);
-      if (!hasEdits(currentTabScene(state))) {
-        state.saveToFolder(undefined, revision, targetTab);
-        return;
-      }
-      const mimeType = targetMimeType(state.file, state.unsaved);
-      void state.renderActive(mimeType).then((bytes) => {
-        store.getState().saveToFolder(bytes, revision, targetTab);
-      });
+      store.getState().saveActiveToFolder();
     },
     editable,
   );
@@ -199,24 +150,7 @@ export function PaintTool({
   useBinding(
     paintKeymap.copyImage,
     () => {
-      const state = store.getState();
-      if (state.copySelectedObject()) {
-        return;
-      }
-      const targetTab = state.tab;
-      if (targetTab === undefined) {
-        return;
-      }
-      if (
-        !hasEdits(currentTabScene(state)) &&
-        !needsPngTranscode(state.file, state.unsaved)
-      ) {
-        state.copyImage(undefined, targetTab);
-        return;
-      }
-      void state.renderActive('image/png').then((png) => {
-        store.getState().copyImage(png, targetTab);
-      });
+      store.getState().copyActiveImage();
     },
     editable,
   );
@@ -280,7 +214,7 @@ export function PaintTool({
             <Surface key={tab} />
           )}
         </div>
-        <ChangedPrompt onSaveOver={() => saveShown(store, true)} />
+        <ChangedPrompt onSaveOver={() => store.getState().saveActive(true)} />
       </div>
     </PaintStore>
   );

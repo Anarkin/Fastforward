@@ -1,8 +1,7 @@
 import type { Box, Point, Size } from '../../../lib/shared/geometry';
+import { isRecord, ownPropertyOf } from '../../../lib/shared/objects';
 import {
-  bytes,
   count,
-  decoderSchema,
   filtered,
   flag,
   list,
@@ -12,6 +11,7 @@ import {
   tagged,
   text,
   typed,
+  type Schema,
 } from '../../../lib/shared/schema';
 import { fills, validFillRuns, type FilledArea } from './fillRuns';
 import { isPaintColor } from './palette';
@@ -92,6 +92,22 @@ const pointSchema = record({ x: coordSchema, y: coordSchema });
 const colorSchema = filtered(text({ max: 16 }), isPaintColor);
 const fontSchema = oneOf(['sans', 'mono'] as const);
 const assetIdSchema = filtered(text({ max: 64 }), (id) => id.length > 0);
+const fillRunsSchema: Schema<Uint8Array> = {
+  decode: (value) => {
+    if (
+      !(value instanceof Uint8Array) ||
+      value.byteLength === 0 ||
+      value.byteLength > maxTotalRunBytes
+    ) {
+      return undefined;
+    }
+    return value.byteOffset === 0 &&
+      value.byteLength === value.buffer.byteLength
+      ? value
+      : new Uint8Array(value);
+  },
+  encode: () => undefined,
+};
 
 const paintObjectDecoder = tagged(
   'type',
@@ -131,57 +147,115 @@ const paintObjectDecoder = tagged(
     y: coordSchema,
     width: count({ min: 1, max: maxCoord, integer: true }),
     height: count({ min: 1, max: maxCoord, integer: true }),
-    runs: filtered(bytes(), (runs) => runs.byteLength > 0),
+    runs: fillRunsSchema,
   }),
 );
 
 const withinCoords = (...values: readonly number[]): boolean =>
   values.every((value) => value >= -maxCoord && value <= maxCoord);
 
-const withinOwnLimits = (object: PaintObject): boolean =>
-  withinCoords(object.x, object.y) &&
-  (object.type === 'pencil'
-    ? object.points.length <= maxPencilPoints
-    : withinCoords(object.width, object.height) &&
-      (object.type !== 'box' || object.text.length <= maxTextLength) &&
-      (object.type !== 'fill' ||
-        validFillRuns(object.width, object.height, object.runs)));
+const rawRunsLength = (item: unknown): number | undefined => {
+  if (!isRecord(item) || ownPropertyOf(item, 'type') !== 'fill') {
+    return 0;
+  }
+  const runs = ownPropertyOf(item, 'runs');
+  return runs instanceof Uint8Array &&
+    runs.byteLength > 0 &&
+    runs.byteLength <= maxTotalRunBytes
+    ? runs.byteLength
+    : undefined;
+};
 
 export function withinObjectLimits(objects: readonly PaintObject[]): boolean {
-  if (objects.length > maxObjects || !objects.every(withinOwnLimits)) {
+  if (objects.length > maxObjects) {
     return false;
   }
   let totalPoints = 0;
   let totalText = 0;
   let totalRunBytes = 0;
   for (const object of objects) {
+    if (!withinCoords(object.x, object.y)) {
+      return false;
+    }
     if (object.type === 'pencil') {
+      if (object.points.length > maxPencilPoints) {
+        return false;
+      }
       totalPoints += object.points.length;
       if (totalPoints > maxTotalPencilPoints) {
         return false;
       }
-    } else if (object.type === 'box') {
-      totalText += object.text.length;
-      if (totalText > maxTotalTextLength) {
+    } else {
+      if (!withinCoords(object.width, object.height)) {
         return false;
       }
-    } else if (object.type === 'fill') {
-      totalRunBytes += object.runs.byteLength;
-      if (totalRunBytes > maxTotalRunBytes) {
-        return false;
+      if (object.type === 'box') {
+        if (object.text.length > maxTextLength) {
+          return false;
+        }
+        totalText += object.text.length;
+        if (totalText > maxTotalTextLength) {
+          return false;
+        }
+      } else if (object.type === 'fill') {
+        if (object.runs.byteLength === 0) {
+          return false;
+        }
+        totalRunBytes += object.runs.byteLength;
+        if (totalRunBytes > maxTotalRunBytes) {
+          return false;
+        }
       }
     }
   }
-  return true;
+  return objects.every(
+    (object) =>
+      object.type !== 'fill' ||
+      validFillRuns(object.width, object.height, object.runs),
+  );
 }
 
-export const paintObjectsSchema = filtered(
-  list(decoderSchema(paintObjectDecoder), {
-    max: maxObjects,
-    whole: true,
-  }),
-  withinObjectLimits,
-);
+export const paintObjectsSchema: Schema<readonly PaintObject[]> = {
+  decode: (value) => {
+    if (!Array.isArray(value) || value.length > maxObjects) {
+      return undefined;
+    }
+    let totalRunBytes = 0;
+    for (const item of value) {
+      const runsBytes = rawRunsLength(item);
+      if (runsBytes === undefined) {
+        return undefined;
+      }
+      totalRunBytes += runsBytes;
+      if (totalRunBytes > maxTotalRunBytes) {
+        return undefined;
+      }
+    }
+    const decoded: PaintObject[] = [];
+    let totalPoints = 0;
+    let totalText = 0;
+    for (const item of value) {
+      const object = paintObjectDecoder.decode(item);
+      if (object === undefined) {
+        return undefined;
+      }
+      if (object.type === 'pencil') {
+        totalPoints += object.points.length;
+        if (totalPoints > maxTotalPencilPoints) {
+          return undefined;
+        }
+      } else if (object.type === 'box') {
+        totalText += object.text.length;
+        if (totalText > maxTotalTextLength) {
+          return undefined;
+        }
+      }
+      decoded.push(object);
+    }
+    return withinObjectLimits(decoded) ? decoded : undefined;
+  },
+  encode: () => undefined,
+};
 
 export function isResizableObject(
   object: PaintObject | undefined,

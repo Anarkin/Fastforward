@@ -1,5 +1,5 @@
 import type { Box, Size } from '../../../lib/shared/geometry';
-import { canvasSizeLimit } from '../shared/canvas';
+import { canvasSizeLimit, clampedBlankSize } from '../shared/canvas';
 
 export const canvasFrameRoom = 12;
 
@@ -27,7 +27,7 @@ export function blankSize(view: Size, pixelRatio: number): Size {
       canvasSizeLimit,
       Math.max(1, wholeDevicePixels(length, pixelRatio)),
     );
-  return { width: side(width), height: side(height) };
+  return clampedBlankSize({ width: side(width), height: side(height) });
 }
 
 export function fittedSize(real: Size, view: Size): Size {
