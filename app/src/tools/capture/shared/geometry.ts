@@ -57,6 +57,27 @@ export function selectionFromPointer(
   return boxFromPoints(anchor, current, display);
 }
 
+export function validClientScreenBox(
+  clientScreen: Box | undefined,
+  monitorScreen: Box,
+  wayland: boolean,
+): Box {
+  if (
+    wayland ||
+    clientScreen === undefined ||
+    clientScreen.width <= 0 ||
+    clientScreen.height <= 0
+  ) {
+    return monitorScreen;
+  }
+  const intersects =
+    clientScreen.left < monitorScreen.left + monitorScreen.width &&
+    clientScreen.left + clientScreen.width > monitorScreen.left &&
+    clientScreen.top < monitorScreen.top + monitorScreen.height &&
+    clientScreen.top + clientScreen.height > monitorScreen.top;
+  return intersects ? clientScreen : monitorScreen;
+}
+
 export function mappedPhysicalCrop(
   selection: Box,
   viewport: Size,

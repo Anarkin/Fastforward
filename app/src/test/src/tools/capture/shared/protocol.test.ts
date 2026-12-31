@@ -66,5 +66,15 @@ suite('Capture overlay IPC protocol decoder', () => {
       }),
       undefined,
     );
+    const backing = new ArrayBuffer(1024);
+    const subview = new Uint8Array(backing, 16, 3);
+    subview.set([7, 8, 9]);
+    const compacted = overlayToHostDecoder.decode({
+      type: 'videoChunk',
+      bytes: subview,
+    });
+    assert.ok(compacted !== undefined && compacted.type === 'videoChunk');
+    assert.deepStrictEqual([...compacted.bytes], [7, 8, 9]);
+    assert.strictEqual(compacted.bytes.buffer.byteLength, 3);
   });
 });

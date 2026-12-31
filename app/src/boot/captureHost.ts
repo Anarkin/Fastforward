@@ -23,7 +23,10 @@ import {
   type OpenedOverlay,
   type OverlayHandlers,
 } from '../tools/capture/main/tool';
-import { mappedPhysicalCrop } from '../tools/capture/shared/geometry';
+import {
+  mappedPhysicalCrop,
+  validClientScreenBox,
+} from '../tools/capture/shared/geometry';
 import {
   overlayToHostDecoder,
   type HostToOverlay,
@@ -39,6 +42,7 @@ import type { QuitGuard } from './quitGuard';
 import { showAgain } from './showAgain';
 import { userSaveFolder } from './userSaveFolder';
 import { windowPixels } from './windowPixels';
+import { onWayland } from './wayland';
 import { windowsScreenCapture } from './windowsScreenCrop';
 
 const ipcChannel = 'captureMessage';
@@ -204,15 +208,19 @@ export function captureToolOf({
     }
     const created = session.fromPartition('capture', { cache: false });
     serveStaticApp(dist, () => userSettings.settings, created.protocol);
-    created.setPermissionRequestHandler((contents, permission, answer) => {
-      answer(
-        (permission === 'media' || permission === 'display-capture') &&
-          isActiveOverlayContents(contents),
-      );
-    });
+    created.setPermissionRequestHandler(
+      (contents, permission, answer, details) => {
+        answer(
+          permission === 'display-capture' &&
+            details.isMainFrame &&
+            isActiveOverlayContents(contents),
+        );
+      },
+    );
     created.setPermissionCheckHandler(
-      (contents, permission) =>
-        (permission === 'media' || permission === 'display-capture') &&
+      (contents, permission, _origin, details) =>
+        permission === 'display-capture' &&
+        details.isMainFrame &&
         isActiveOverlayContents(contents),
     );
     created.on('will-download', (event) => event.preventDefault());
@@ -447,8 +455,16 @@ export function captureToolOf({
     overlay.show();
     overlay.focus();
 
-    const clientScreen =
-      windowPixels().clientScreenBox(overlay) ?? monitorScreen;
+    const wayland =
+      platform === 'linux' &&
+      onWayland(process.env, app.commandLine.getSwitchValue('ozone-platform'));
+    const readClientScreen = (): Box =>
+      validClientScreenBox(
+        windowPixels().clientScreenBox(overlay),
+        monitorScreen,
+        wayland,
+      );
+    const clientScreen = readClientScreen();
     const cssWidth = Math.max(
       1,
       Math.round(clientScreen.width / display.scaleFactor),
@@ -505,8 +521,7 @@ export function captureToolOf({
       readonly startedAt: number;
     }> => {
       const startedAt = performance.now();
-      const liveClient =
-        windowPixels().clientScreenBox(overlay) ?? clientScreen;
+      const liveClient = readClientScreen();
       await hideOverlaysForCapture(overlays);
       if (platform === 'win32') {
         const physicalCrop = mappedPhysicalCrop(

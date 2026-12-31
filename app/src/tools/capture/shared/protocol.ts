@@ -39,7 +39,10 @@ export const maxVideoChunkBytes = 64 * 1024 * 1024;
 const bytesSchema: Schema<Uint8Array> = {
   decode: (value) => {
     if (value instanceof Uint8Array && value.byteLength <= maxVideoChunkBytes) {
-      return value;
+      return value.byteOffset === 0 &&
+        value.byteLength === value.buffer.byteLength
+        ? value
+        : new Uint8Array(value);
     }
     if (
       value instanceof ArrayBuffer &&

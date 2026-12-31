@@ -7,6 +7,7 @@ import {
   popupPlacement,
   selectionFromPointer,
   sizeTipPlacement,
+  validClientScreenBox,
 } from '../../../../../tools/capture/shared/geometry';
 
 suite('Capture selection geometry', () => {
@@ -241,6 +242,27 @@ suite('Capture selection geometry', () => {
         height: 40,
       }),
       { x: 14, y: 12 },
+    );
+  });
+
+  test('falls back to monitorScreen on Wayland or when clientScreen is empty or does not intersect monitorScreen', () => {
+    const monitor = { left: 1920, top: 0, width: 1920, height: 1080 };
+    const waylandZero = { left: 0, top: 0, width: 1920, height: 1080 };
+    const emptyInside = { left: 2000, top: 100, width: 0, height: 100 };
+    const valid = { left: 1920, top: 20, width: 1920, height: 1060 };
+    assert.deepStrictEqual(validClientScreenBox(valid, monitor, true), monitor);
+    assert.deepStrictEqual(
+      validClientScreenBox(waylandZero, monitor, false),
+      monitor,
+    );
+    assert.deepStrictEqual(
+      validClientScreenBox(emptyInside, monitor, false),
+      monitor,
+    );
+    assert.deepStrictEqual(validClientScreenBox(valid, monitor, false), valid);
+    assert.deepStrictEqual(
+      validClientScreenBox(undefined, monitor, false),
+      monitor,
     );
   });
 });
