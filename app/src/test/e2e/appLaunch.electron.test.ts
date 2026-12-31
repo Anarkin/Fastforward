@@ -6,6 +6,7 @@ import type { ElectronApplication } from 'playwright-core';
 import { afterEach, suite, test } from 'vitest';
 import { removeFolder, tempFolder } from '../helpers/tempFolders';
 import { closeOrKill, launchApp } from './appLaunch';
+import { lastLogged } from './appLogs';
 
 suite('Closing the app a test started', () => {
   let folder: string | undefined;
@@ -13,7 +14,11 @@ suite('Closing the app a test started', () => {
   let running: ChildProcess | undefined;
 
   afterEach(async () => {
-    if (app !== undefined && running?.exitCode === null) {
+    if (
+      app !== undefined &&
+      running?.exitCode === null &&
+      running.signalCode === null
+    ) {
       await closeOrKill(app);
     }
     app = undefined;
@@ -45,31 +50,42 @@ suite('Closing the app a test started', () => {
     return {
       started,
       opened,
+      profile,
       quit: started.process(),
       page: await started.firstWindow(),
     };
   };
 
   test('lets an app that asks before it quits, as with a terminal tab open, quit by answering it, rather than waiting ten seconds for an answer and killing it', async () => {
-    const { started, quit, page } = await launched((opened) => ({
+    const { started, profile, quit, page } = await launched((opened) => ({
       tool: 'terminal',
       root: opened,
     }));
     await page.locator('.terminal-screen').waitFor();
     await closeOrKill(started);
-    assert.strictEqual(quit.exitCode, 0);
+    assert.strictEqual(
+      quit.exitCode,
+      0,
+      `signal=${String(quit.signalCode)}\n${lastLogged(profile, 40).join('\n')}`,
+    );
   });
 
   test('lets an app with unsaved changes quit without saving them, leaving the file as it was', async () => {
-    const { started, opened, quit, page } = await launched((folderOpened) => ({
-      tool: 'editor',
-      root: path.join(folderOpened, 'edited.txt'),
-    }));
+    const { started, opened, profile, quit, page } = await launched(
+      (folderOpened) => ({
+        tool: 'editor',
+        root: path.join(folderOpened, 'edited.txt'),
+      }),
+    );
     await page.locator('.editor .editor-content').click();
     await page.keyboard.type('changed ');
     await page.locator('nav.tabs .tab-unsaved').waitFor();
     await closeOrKill(started);
-    assert.strictEqual(quit.exitCode, 0);
+    assert.strictEqual(
+      quit.exitCode,
+      0,
+      `signal=${String(quit.signalCode)}\n${lastLogged(profile, 40).join('\n')}`,
+    );
     assert.strictEqual(
       fs.readFileSync(path.join(opened, 'edited.txt'), 'utf8'),
       'as it was\n',
