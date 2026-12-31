@@ -1,6 +1,5 @@
 import { spawn } from 'node:child_process';
 import * as path from 'node:path';
-import { pathToFileURL } from 'node:url';
 
 export const checks = ['format:check', 'lint', 'knip', 'check-types'] as const;
 
@@ -60,7 +59,7 @@ const npmRun = (name: string): Promise<Ended> =>
     });
   });
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (import.meta.main) {
   const { code, said } = await runChecks(checks, npmRun);
   console.log(said);
   process.exitCode = code;

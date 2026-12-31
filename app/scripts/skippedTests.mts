@@ -1,6 +1,5 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { isRecord, isUnknownArray, ownPropertyOf } from './objects.mts';
 
 export const skippedFile = path.join(
@@ -204,7 +203,7 @@ export function skipsChanged(
   });
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (import.meta.main) {
   const folder = process.argv[2];
   if (folder === undefined) {
     throw new Error('Name the folder the reports of CI were downloaded into');

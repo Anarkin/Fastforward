@@ -1,6 +1,5 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { entriesOfIcns, icnsOf } from './icons/icns.mts';
 import { icoOf, imagesOfIco } from './icons/ico.mts';
 import { discPicture, platePicture } from './icons/pictures.mts';
@@ -93,7 +92,7 @@ export function imagesOfIconFile(
   return { png: decodedPng(bytes) };
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (import.meta.main) {
   const app = path.join(import.meta.dirname, '..');
   for (const [file, bytes] of Object.entries(iconFiles())) {
     const target = path.join(app, file);

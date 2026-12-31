@@ -84,8 +84,27 @@ async function downloadedInTime(
   return download(url);
 }
 
+export function tarCommandOf(
+  platform: NodeJS.Platform,
+  env: NodeJS.ProcessEnv,
+): string {
+  return platform === 'win32'
+    ? path.win32.join(
+        env.SystemRoot ?? env.SYSTEMROOT ?? 'C:\\Windows',
+        'System32',
+        'tar.exe',
+      )
+    : 'tar';
+}
+
 function unpacked(file: string, into: string): void {
-  execFileSync('tar', ['-xzf', file, '-C', into], { stdio: 'ignore' });
+  execFileSync(
+    tarCommandOf(process.platform, process.env),
+    ['-xzf', file, '-C', into],
+    {
+      stdio: ['ignore', 'ignore', 'pipe'],
+    },
+  );
 }
 
 export interface ExifToolFetch {

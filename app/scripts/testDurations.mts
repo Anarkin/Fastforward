@@ -1,7 +1,6 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { isUnknownArray, ownPropertyOf } from './objects.mts';
 import { ghCli, type Gh } from './ciRun.mts';
 
@@ -187,7 +186,7 @@ export async function latestDurations(
   );
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (import.meta.main) {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'test-durations-'));
   try {
     const durations = await latestDurations(ghCli, folder);

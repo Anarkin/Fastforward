@@ -1,6 +1,5 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
 
 export const types =
   'fix feat refactor test perf docs style chore ci build revert'.split(' ');
@@ -84,7 +83,7 @@ function refusalOfMessage(file: string): string | undefined {
       ].join('\n');
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (import.meta.main) {
   const [file = '', range = ''] = process.argv.slice(2);
   const refusal =
     file === '--commits' ? refusalOfCommits(range) : refusalOfMessage(file);

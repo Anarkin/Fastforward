@@ -1,5 +1,4 @@
 import { execFileSync } from 'node:child_process';
-import { pathToFileURL } from 'node:url';
 
 type Gh = (args: readonly string[], timeoutMs?: number) => string;
 
@@ -124,7 +123,7 @@ export function publishRelease(gh: Gh, tag: string, built: string) {
   }
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (import.meta.main) {
   const [step, rawTag, ...files] = process.argv.slice(2);
   try {
     const built = process.env.GITHUB_SHA;

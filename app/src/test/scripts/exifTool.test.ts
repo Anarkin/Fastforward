@@ -6,6 +6,7 @@ import * as path from 'node:path';
 import { afterEach, beforeEach, suite, test } from 'vitest';
 import {
   ensureExifTool,
+  tarCommandOf,
   type ExifToolPackage,
 } from '../../../scripts/exifTool.mts';
 
@@ -152,5 +153,22 @@ suite('ensureExifTool', () => {
       }),
       'unsupported',
     );
+  });
+
+  test('resolves Windows System32 tar.exe on win32 and bare tar on POSIX', () => {
+    assert.strictEqual(
+      tarCommandOf('win32', { SystemRoot: 'C:\\Windows' }),
+      'C:\\Windows\\System32\\tar.exe',
+    );
+    assert.strictEqual(
+      tarCommandOf('win32', { SYSTEMROOT: 'D:\\Win' }),
+      'D:\\Win\\System32\\tar.exe',
+    );
+    assert.strictEqual(
+      tarCommandOf('win32', {}),
+      'C:\\Windows\\System32\\tar.exe',
+    );
+    assert.strictEqual(tarCommandOf('linux', {}), 'tar');
+    assert.strictEqual(tarCommandOf('darwin', {}), 'tar');
   });
 });
