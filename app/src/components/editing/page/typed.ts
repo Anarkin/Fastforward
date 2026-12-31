@@ -73,7 +73,10 @@ export function typed(
       ),
     );
   } else {
-    const changes = state.changes(change);
+    const raw = change.insert.toString();
+    const changes = state.changes(
+      raw.includes('\r') ? { ...change, insert: state.toText(raw) } : change,
+    );
     const reached =
       selection !== undefined && selection.main.to <= changes.newLength
         ? selection.main

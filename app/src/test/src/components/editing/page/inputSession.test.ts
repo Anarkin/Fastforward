@@ -589,4 +589,42 @@ suite('The text typed into the editor', () => {
       session.destroy();
     }
   });
+
+  test('normalizes CR and CRLF in EditContext textupdate during composition and keeps EditContext text synchronized', () => {
+    const initial = EditorState.create({
+      doc: 'ab',
+      selection: EditorSelection.cursor(1),
+    });
+    const { session, context, getState } = createSession(initial);
+    try {
+      context.fireCompositionStart();
+      context.fireTextUpdate(1, 1, 'X\r\nY\rZ', 7, 7);
+      context.fireCompositionEnd();
+      assert.strictEqual(getState().doc.toString(), 'aX\nY\nZb');
+      for (const line of getState().doc.iterLines()) {
+        assert.strictEqual(line.includes('\r'), false);
+      }
+      assert.strictEqual(getState().selection.main.head, 6);
+      assert.strictEqual(context.text, 'aX\nY\nZb');
+      assert.strictEqual(context.selectionStart, 6);
+      assert.strictEqual(context.selectionEnd, 6);
+    } finally {
+      session.destroy();
+    }
+
+    const readOnlySession = createSession(
+      EditorState.create({
+        doc: 'ab',
+        selection: EditorSelection.cursor(1),
+        extensions: [EditorState.readOnly.of(true)],
+      }),
+    );
+    try {
+      readOnlySession.context.fireTextUpdate(10, 10, 'X\r\nY', 14, 14);
+      assert.strictEqual(readOnlySession.getState().doc.toString(), 'ab');
+      assert.strictEqual(readOnlySession.context.text, 'ab');
+    } finally {
+      readOnlySession.session.destroy();
+    }
+  });
 });

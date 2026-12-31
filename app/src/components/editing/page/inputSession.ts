@@ -205,7 +205,32 @@ export class InputSession {
         drifted: false,
       };
     }
-    const deletes = to - from > event.text.length;
+    const rawText = event.text;
+    const hasCarriageReturn = rawText.includes('\r');
+    const eventText = hasCarriageReturn
+      ? rawText.replace(/\r\n?/g, lineBreak)
+      : rawText;
+    let needsReset = false;
+    if (hasCarriageReturn) {
+      const replaceEnd = event.updateRangeStart + rawText.length;
+      if (event.updateRangeStart >= 0 && replaceEnd <= context.text.length) {
+        context.updateText(event.updateRangeStart, replaceEnd, eventText);
+      } else {
+        needsReset = true;
+      }
+    }
+    const normalizedOffset = (at: number): number => {
+      if (!hasCarriageReturn || at <= event.updateRangeStart) {
+        return at;
+      }
+      const into = Math.min(at - event.updateRangeStart, rawText.length);
+      const before = rawText.slice(0, into);
+      const shrunk = before.length - before.replace(/\r\n/g, lineBreak).length;
+      return at - shrunk;
+    };
+    const selectionStart = normalizedOffset(event.selectionStart);
+    const selectionEnd = normalizedOffset(event.selectionEnd);
+    const deletes = to - from > eventText.length;
     const expandedLeft =
       this.drift?.drifted !== true &&
       from === this.from &&
@@ -219,22 +244,25 @@ export class InputSession {
     }
     const differs =
       !this.composing && !main.empty && from === main.from && to === main.to
-        ? { from: 0, toA: to - from, toB: event.text.length }
+        ? { from: 0, toA: to - from, toB: eventText.length }
         : differing(
             view.state.sliceDoc(from, to),
-            event.text,
+            eventText,
             (deletes ? main.from : main.to) - from,
             deletes,
           );
     if (differs === undefined) {
       const anchor = Math.max(
         0,
-        Math.min(this.inEditor(event.selectionStart), docLength),
+        Math.min(this.inEditor(selectionStart), docLength),
       );
       const head = Math.max(
         0,
-        Math.min(this.inEditor(event.selectionEnd), docLength),
+        Math.min(this.inEditor(selectionEnd), docLength),
       );
+      if (needsReset) {
+        this.reset(view.state, context);
+      }
       if (anchor !== main.anchor || head !== main.head) {
         view.dispatch({
           selection: view.state.selection.replaceRange(
@@ -242,6 +270,8 @@ export class InputSession {
           ),
           userEvent: 'select',
         });
+      } else if (hasCarriageReturn) {
+        this.select(view.state, context);
       }
       return;
     }
@@ -249,7 +279,7 @@ export class InputSession {
       from: differs.from + from,
       to: differs.toA + from,
       insert: Text.of(
-        event.text.slice(differs.from, differs.toB).split(lineBreak),
+        eventText.slice(differs.from, differs.toB).split(lineBreak),
       ),
     };
     this.pending = change;
@@ -270,8 +300,8 @@ export class InputSession {
                   Math.min(afterLength, this.inEditor(at, Infinity) - shift),
                 );
               return EditorSelection.single(
-                mapPos(event.selectionStart),
-                mapPos(event.selectionEnd),
+                mapPos(selectionStart),
+                mapPos(selectionEnd),
               );
             })()
           : (() => {
@@ -286,8 +316,8 @@ export class InputSession {
                         (change.to - change.from),
                     );
               return EditorSelection.single(
-                this.inEditor(event.selectionStart, length),
-                this.inEditor(event.selectionEnd, length),
+                this.inEditor(selectionStart, length),
+                this.inEditor(selectionEnd, length),
               );
             })();
       const composing = !this.composing
@@ -297,9 +327,12 @@ export class InputSession {
           : 'started';
       this.started = this.composing;
       view.dispatch(typed(view.state, change, selection, composing));
+      if (needsReset) {
+        this.reset(view.state, context);
+      }
     }
     if (this.pending !== undefined) {
-      if (!this.revert(view.state, context)) {
+      if (needsReset || !this.revert(view.state, context)) {
         this.reset(view.state, context);
       } else {
         this.select(view.state, context);
