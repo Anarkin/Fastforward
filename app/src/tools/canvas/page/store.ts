@@ -113,6 +113,8 @@ export function createCanvasStore(
       board: Board | undefined,
       made: string | undefined,
       reloaded: true | undefined,
+      rejectedText:
+        { readonly id: string; readonly session: number } | undefined,
     ): Typing | undefined => {
       if (made !== undefined) {
         pendingTexts.delete(tab);
@@ -154,6 +156,32 @@ export function createCanvasStore(
           return undefined;
         }
         return typing;
+      }
+      if (rejectedText !== undefined) {
+        if (
+          rejectedText.id !== typing.id ||
+          rejectedText.session !== typing.session
+        ) {
+          return typing;
+        }
+        const pending = pendingTexts.get(tab);
+        if (pending !== undefined && pending.length > 0) {
+          pending.shift();
+          if (pending.length > 0) {
+            if (pending.length === 1 && pending[0] === nextText) {
+              pendingTexts.delete(tab);
+            }
+            return typing;
+          }
+          pendingTexts.delete(tab);
+        }
+        const { goalColumn: _goal, assoc: _assoc, ...keptTyping } = typing;
+        return {
+          ...keptTyping,
+          text: nextText,
+          anchor: safePlainOffset(nextText, typing.anchor),
+          head: safePlainOffset(nextText, typing.head),
+        };
       }
       const pending = pendingTexts.get(tab);
       if (pending !== undefined && pending.length > 0) {
@@ -320,6 +348,8 @@ export function createCanvasStore(
             const board = 'board' in message ? message.board : undefined;
             const made = 'board' in message ? message.made : undefined;
             const reloaded = 'board' in message ? message.reloaded : undefined;
+            const rejectedText =
+              'board' in message ? message.rejectedText : undefined;
             const ids = new Set([
               ...(board?.nodes.map((node) => node.id) ?? []),
               ...(board?.edges.map((edge) => edge.id) ?? []),
@@ -327,7 +357,13 @@ export function createCanvasStore(
             const still = (get().tabs.get(tab)?.selection ?? []).filter((id) =>
               ids.has(id),
             );
-            const typing = typingAfter(tab, board, made, reloaded);
+            const typing = typingAfter(
+              tab,
+              board,
+              made,
+              reloaded,
+              rejectedText,
+            );
             set((state) => ({
               tabs: updateTab(state.tabs, tab, (existing) => {
                 const {

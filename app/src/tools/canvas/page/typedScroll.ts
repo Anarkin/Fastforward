@@ -41,15 +41,26 @@ export function useTypedScroll(
     known: Drawn,
     event: WheelEvent,
   ): boolean => {
-    const done =
-      board === undefined
-        ? undefined
-        : boxWheeled(board, typingOf(shownTab), scrollsOf(shownTab), known, {
-            at: cellAt(event, known),
-            by: wheelMove(event, known.cell, known.view, wheelRows, false).by
-              .row,
-            rest: rest.current,
-          });
+    const move = wheelMove(event, known.cell, known.view, wheelRows, false);
+    if (
+      board === undefined ||
+      move.by.row === 0 ||
+      Math.abs(move.by.column) * known.cell.width >
+        Math.abs(move.by.row) * known.cell.height
+    ) {
+      return false;
+    }
+    const done = boxWheeled(
+      board,
+      typingOf(shownTab),
+      scrollsOf(shownTab),
+      known,
+      {
+        at: cellAt(event, known),
+        by: move.by.row,
+        rest: rest.current,
+      },
+    );
     if (done === undefined) {
       return false;
     }

@@ -109,6 +109,10 @@ suite('Canvas wheel over a node typed in', () => {
       wheeledScroll(0, { shown: 0, total: 1 }, 3, 0),
       undefined,
     );
+    assert.strictEqual(
+      wheeledScroll(0, { shown: 4, total: 20 }, 0, 0),
+      undefined,
+    );
     const tinyBoard: Board = {
       nodes: [
         text('flat', 0, 0, 10, 2, ''),

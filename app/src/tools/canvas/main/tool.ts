@@ -20,7 +20,7 @@ import {
   type CanvasDrop,
   type NodeFile,
 } from '../shared/protocol';
-import { dropOf, pointsElsewhere, stackedFileBoxes } from './edits';
+import { boardMessageOf, dropOf, editOutcome, stackedFileBoxes } from './edits';
 import { hexId, typedNodesWait, type CanvasAccess } from './access';
 import {
   tellChangedOutside,
@@ -189,6 +189,7 @@ export class CanvasTool implements Tool {
     options: {
       readonly made?: string | undefined;
       readonly reloaded?: true;
+      readonly rejectedText?: { readonly id: string; readonly session: number };
     } = {},
   ): void {
     const held = this.held.get(tab);
@@ -196,16 +197,14 @@ export class CanvasTool implements Tool {
     if (held === undefined || read?.kind !== 'board') {
       return;
     }
-    postTool.canvas(page, {
-      type: 'board',
-      tab,
-      file: held.file,
-      board: read.board,
-      ...(held.board.changed() && { changed: true }),
-      ...(held.made && { newFile: true }),
-      ...(options.made !== undefined && { made: options.made }),
-      ...(options.reloaded === true && { reloaded: true }),
-    });
+    postTool.canvas(
+      page,
+      boardMessageOf(tab, held.file, read.board, {
+        changed: held.board.changed(),
+        madeFile: held.made,
+        ...options,
+      }),
+    );
   }
 
   private postNodesOnceTyped(tab: string): void {
@@ -456,30 +455,24 @@ export class CanvasTool implements Tool {
       case 'edit': {
         const { edit } = message;
         const done = held.board.apply(edit, this.access.newId ?? hexId);
-        if (done !== undefined) {
-          this.postBoard(page, tab, { made: done.made });
-        } else if (held.board.wasCapped()) {
+        const outcome = editOutcome(held.board, edit, done);
+        if (outcome.capped === true) {
           this.shell.notice(page, {
             level: 'error',
             message: strings.canvas.tooLarge(held.file),
           });
-          this.postBoard(page, tab);
-        } else if (edit.kind === 'place' || edit.kind === 'reroute') {
-          this.postBoard(page, tab);
         }
-        if (done !== undefined && edit.kind === 'link') {
+        if (outcome.board !== undefined) {
+          this.postBoard(page, tab, outcome.board);
+        }
+        if (outcome.refresh === 'nodes') {
           this.postNodes(page, tab);
         } else if (
-          done !== undefined &&
-          edit.kind === 'delete' &&
+          outcome.refresh === 'files' &&
           (this.postedFiles.has(tab) || this.filesReads.has(tab))
         ) {
           void this.postFiles(page, tab);
-        } else if (
-          done !== undefined &&
-          edit.kind === 'text' &&
-          pointsElsewhere(held.board, edit.id)
-        ) {
+        } else if (outcome.refresh === 'typedNodes') {
           this.postNodesOnceTyped(tab);
         }
         break;

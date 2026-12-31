@@ -42,9 +42,13 @@ export function useBoardKeys(
     onlyNode !== undefined ||
     board?.edges.some((each) => each.id === only) === true;
 
-  useBinding(canvasKeymap.placeText, () => startPlacing('text'), shownTab);
+  useBinding(canvasKeymap.placeText, () => startPlacing('text'), shownTab, {
+    leavesFields: true,
+  });
   useBinding(canvasKeymap.home, goHome, calm);
-  useBinding(canvasKeymap.placeGroup, () => startPlacing('group'), shownTab);
+  useBinding(canvasKeymap.placeGroup, () => startPlacing('group'), shownTab, {
+    leavesFields: true,
+  });
   useBinding(
     canvasKeymap.delete,
     () => {

@@ -554,4 +554,79 @@ suite('Canvas tool reloads and rejected placement edits', () => {
     tool.quit();
     assert.strictEqual(waiting().length, 0);
   });
+
+  test('posts board with rejectedText when a text edit is capped by maxBoardBytes or rejected by pointedAt', async () => {
+    const files = {
+      [file]: JSON.stringify({
+        nodes: [
+          textNode('t1'),
+          { ...textNode('pad', 280), text: 'b'.repeat(3_000_000) },
+          fileNode('f1', 'note.md'),
+          {
+            id: 'l1',
+            type: 'link',
+            url: 'https://example.com',
+            x: 140,
+            y: 0,
+            width: 70,
+            height: 36,
+          },
+        ],
+        edges: [],
+      }),
+    };
+    const { tool, page, notices } = canvas(files);
+    await tool.show(page, tab);
+
+    await tool.receive(page, {
+      type: 'edit',
+      tab: '7',
+      edit: { kind: 'text', id: 'f1', text: 'bad\0path.md', session: 1 },
+    });
+    const fileRejected = page.messages.findLast(
+      (each) => each.type === 'board' && 'board' in each,
+    );
+    assert.ok(fileRejected?.type === 'board' && 'board' in fileRejected);
+    assert.deepStrictEqual(fileRejected.rejectedText, { id: 'f1', session: 1 });
+
+    await tool.receive(page, {
+      type: 'edit',
+      tab: '7',
+      edit: {
+        kind: 'text',
+        id: 'l1',
+        text: `https://example.com/${'a'.repeat(9000)}`,
+        session: 2,
+      },
+    });
+    const linkRejected = page.messages.findLast(
+      (each) => each.type === 'board' && 'board' in each,
+    );
+    assert.ok(linkRejected?.type === 'board' && 'board' in linkRejected);
+    assert.deepStrictEqual(linkRejected.rejectedText, { id: 'l1', session: 2 });
+
+    const boardsBefore = page.messages.filter(
+      (each) => each.type === 'board',
+    ).length;
+    await tool.receive(page, {
+      type: 'edit',
+      tab: '7',
+      edit: {
+        kind: 'text',
+        id: 't1',
+        text: 'a'.repeat(50_000_000),
+        session: 3,
+      },
+    });
+    assert.strictEqual(
+      page.messages.filter((each) => each.type === 'board').length,
+      boardsBefore + 1,
+    );
+    const capped = page.messages.findLast(
+      (each) => each.type === 'board' && 'board' in each,
+    );
+    assert.ok(capped?.type === 'board' && 'board' in capped);
+    assert.deepStrictEqual(capped.rejectedText, { id: 't1', session: 3 });
+    assert.strictEqual(notices.length, 1);
+  });
 });

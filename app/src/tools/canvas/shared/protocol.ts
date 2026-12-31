@@ -212,6 +212,10 @@ export type CanvasToWebview =
       readonly newFile?: true;
       readonly made?: string;
       readonly reloaded?: true;
+      readonly rejectedText?: {
+        readonly id: string;
+        readonly session: number;
+      };
     }
   | {
       readonly type: 'board';

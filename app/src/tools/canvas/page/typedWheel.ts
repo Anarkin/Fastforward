@@ -19,7 +19,7 @@ export function wheeledScroll(
   rest: number,
 ): { readonly scroll: number; readonly rest: number } | undefined {
   const most = total - shown;
-  if (shown <= 0 || most <= 0) {
+  if (shown <= 0 || most <= 0 || by === 0) {
     return undefined;
   }
   const page = Math.max(1, shown - 1);

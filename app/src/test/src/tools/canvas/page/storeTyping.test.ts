@@ -317,4 +317,87 @@ suite('Canvas store typing', () => {
       { text: 'first\nsecond!', anchor: 6, head: 6 },
     );
   });
+
+  test('resyncs matching rejectedText sessions with clamped caret while preserving newer pending edits and other typing sessions', () => {
+    const { store } = opened();
+    store.getState().receive(shown('7', 'Plan'));
+    store.getState().startTyping('7', 'note');
+    const firstSession = store.getState().typingOf('7')?.session ?? 0;
+    store.getState().typed('7', {
+      text: 'Plan too big',
+      anchor: 12,
+      head: 12,
+      goalColumn: 9,
+      assoc: -1,
+    });
+    assert.strictEqual(store.getState().typingOf('7')?.text, 'Plan too big');
+
+    store.getState().receive({
+      ...shown('7', 'Plan'),
+      rejectedText: { id: 'note', session: firstSession },
+    });
+    const resynced = store.getState().typingOf('7');
+    assert.deepStrictEqual(
+      resynced && {
+        id: resynced.id,
+        text: resynced.text,
+        anchor: resynced.anchor,
+        head: resynced.head,
+        goalColumn: resynced.goalColumn,
+        assoc: resynced.assoc,
+      },
+      {
+        id: 'note',
+        text: 'Plan',
+        anchor: 4,
+        head: 4,
+        goalColumn: undefined,
+        assoc: undefined,
+      },
+    );
+
+    store.getState().typed('7', { text: 'Plan invalid', anchor: 12, head: 12 });
+    store.getState().typed('7', { text: 'Plan ok', anchor: 7, head: 7 });
+    store.getState().receive({
+      ...shown('7', 'Plan'),
+      rejectedText: { id: 'note', session: firstSession },
+    });
+    assert.strictEqual(store.getState().typingOf('7')?.text, 'Plan ok');
+    store.getState().receive(shown('7', 'Plan ok'));
+    assert.strictEqual(store.getState().typingOf('7')?.text, 'Plan ok');
+
+    store
+      .getState()
+      .typed('7', { text: 'Plan rejected', anchor: 13, head: 13 });
+    store.getState().startTyping('7', 'made');
+    store.getState().typed('7', { text: 'Other', anchor: 5, head: 5 });
+    store.getState().receive({
+      ...shown('7', 'Plan ok'),
+      rejectedText: { id: 'note', session: firstSession },
+    });
+    assert.strictEqual(store.getState().typingOf('7')?.id, 'made');
+    assert.strictEqual(store.getState().typingOf('7')?.text, 'Other');
+
+    store.getState().receive({
+      type: 'board',
+      tab: '7',
+      file: '/boards/plan.canvas',
+      board: board('Plan ok', [
+        {
+          id: 'made',
+          type: 'text',
+          text: 'Other',
+          x: 0,
+          y: 90,
+          width: 70,
+          height: 54,
+        },
+      ]),
+    });
+    assert.strictEqual(store.getState().typingOf('7')?.id, 'made');
+    assert.strictEqual(store.getState().typingOf('7')?.text, 'Other');
+
+    store.getState().receive(shown('7', 'Changed elsewhere'));
+    assert.strictEqual(store.getState().typingOf('7'), undefined);
+  });
 });

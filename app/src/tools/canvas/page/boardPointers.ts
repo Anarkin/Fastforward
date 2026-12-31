@@ -125,6 +125,9 @@ export function useBoardPointers({
   }, [board]);
 
   const startPlacing = (kind: Placing) => {
+    if (tab !== undefined) {
+      stopTyping(tab);
+    }
     ghostAt.current = placedFrom(drawn.current, lastAt.current);
     place(kind);
   };
