@@ -123,4 +123,54 @@ suite('Paint fill drawing', () => {
       ],
     );
   });
+
+  test('skips bitmap caching when a single fill exceeds maxCachedBytes and registers FinalizationRegistry cleanup', () => {
+    const canvases: { width: number; height: number }[] = [];
+    const registered: { target: object; held: unknown }[] = [];
+    let finalizerCallback: ((held: unknown) => void) | undefined;
+    vi.stubGlobal('document', {
+      createElement: () => {
+        const own = counting();
+        const canvas = { width: 0, height: 0, getContext: () => own.ctx };
+        canvases.push(canvas);
+        return canvas;
+      },
+    });
+    vi.stubGlobal(
+      'FinalizationRegistry',
+      class {
+        constructor(callback: (held: unknown) => void) {
+          finalizerCallback = callback;
+        }
+        register(target: object, held: unknown) {
+          registered.push({ target, held });
+        }
+      },
+    );
+
+    const oversized: FillObject = {
+      ...fillOf(6_000),
+      width: 5000,
+      height: 4000,
+    };
+    const { ctx, drawn } = counting();
+    drawFill(ctx, oversized);
+    assert.strictEqual(canvases.length, 0);
+    assert.strictEqual(drawn.rects, 6_000);
+
+    const normal: FillObject = {
+      ...fillOf(6_000),
+      width: 200,
+      height: 200,
+    };
+    drawFill(ctx, normal);
+    assert.strictEqual(canvases.length, 1);
+    assert.strictEqual(canvases[0]?.width, 200);
+    assert.ok(registered.some((entry) => entry.target === normal.runs));
+    const entry = registered.find((each) => each.target === normal.runs);
+    assert.ok(finalizerCallback !== undefined && entry !== undefined);
+    finalizerCallback(entry.held);
+    assert.strictEqual(canvases[0]?.width, 0);
+    assert.strictEqual(canvases[0]?.height, 0);
+  });
 });

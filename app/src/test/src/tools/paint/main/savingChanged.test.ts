@@ -307,9 +307,12 @@ suite('What a save of a painting writes', () => {
     await h2.save(png(5, 5), 1, { overwrite: true });
     assert.deepStrictEqual(h2.disk.get(file2), png(5, 5));
     assert.strictEqual(Reflect.get(sess, 'baseBytes'), undefined);
-    const versionBeforeSwitch = h2.sent.findLast(
+    assert.deepStrictEqual(Reflect.get(sess, 'objects'), []);
+    const bakedReset = h2.sent.findLast(
       (message) => message.type === 'painting',
-    )?.version;
+    );
+    assert.strictEqual(bakedReset?.reset, true);
+    const versionBeforeSwitch = bakedReset?.version;
     h2.tool.hide(h2.page);
     h2.sent.length = 0;
     await h2.tool.show(h2.page, h2.tab);
@@ -319,10 +322,10 @@ suite('What a save of a painting writes', () => {
     );
     await h2.draw(2);
     await h2.save(png(6, 6, 6), 2);
-    assert.strictEqual(Reflect.get(sess, 'baseBytes'), undefined);
-    await h2.draw(0, []);
-    await h2.save(undefined, 0);
-    assert.deepStrictEqual(h2.disk.get(file2), png(6, 6, 6));
+    assert.deepStrictEqual(Reflect.get(sess, 'baseBytes'), png(5, 5));
+    await h2.draw(1, []);
+    await h2.save(undefined, 1);
+    assert.deepStrictEqual(h2.disk.get(file2), png(5, 5));
   });
 
   test('bumps a hidden tab revision when ServedBaseCache evicts it and keeps session baseVersion in sync across repeated evictions', async () => {

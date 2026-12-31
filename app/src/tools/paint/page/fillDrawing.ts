@@ -50,9 +50,30 @@ function evictBitmap(entry: CachedBitmap): void {
   entry.canvas.height = 0;
 }
 
+function evictAll(byColor: Map<string, CachedBitmap>): void {
+  for (const entry of Array.from(byColor.values())) {
+    evictBitmap(entry);
+  }
+}
+
+let finalizer: FinalizationRegistry<Map<string, CachedBitmap>> | undefined;
+let finalizerCtor: typeof FinalizationRegistry | undefined;
+
+function trackFill(runs: Uint8Array, byColor: Map<string, CachedBitmap>): void {
+  if (typeof FinalizationRegistry === 'undefined') {
+    return;
+  }
+  if (finalizer === undefined || finalizerCtor !== FinalizationRegistry) {
+    finalizerCtor = FinalizationRegistry;
+    finalizer = new FinalizationRegistry<Map<string, CachedBitmap>>(evictAll);
+  }
+  finalizer.register(runs, byColor);
+}
+
 function trimGlobalCache(
   activeByColor: Map<string, CachedBitmap>,
   neededBytes: number,
+  protectedColors: number,
 ): void {
   if (globalCachedBytes + neededBytes <= maxGlobalCachedBytes) {
     return;
@@ -63,9 +84,15 @@ function trimGlobalCache(
     }
     if (
       entry.byColor === activeByColor &&
-      activeByColor.size <= minCachedColors
+      activeByColor.size <= protectedColors
     ) {
       continue;
+    }
+    evictBitmap(entry);
+  }
+  for (const entry of globalBitmaps) {
+    if (globalCachedBytes + neededBytes <= maxGlobalCachedBytes) {
+      return;
     }
     evictBitmap(entry);
   }
@@ -88,8 +115,13 @@ function fillEach(
 
 function colorCapacityFor(width: number, height: number): number {
   const bytes = Math.max(1, width * height * 4);
+  const globalFit = Math.floor(maxGlobalCachedBytes / bytes);
+  if (bytes > maxCachedBytes || globalFit < 1) {
+    return 0;
+  }
+  const floor = Math.min(minCachedColors, globalFit);
   return Math.max(
-    minCachedColors,
+    floor,
     Math.min(maxCachedColors, Math.floor(maxCachedBytes / bytes)),
   );
 }
@@ -107,6 +139,10 @@ function bitmapForColor(
     globalBitmaps.add(existing);
     return existing.canvas;
   }
+  const limit = colorCapacityFor(fill.width, fill.height);
+  if (limit < 1) {
+    return undefined;
+  }
   const bytes = Math.max(1, fill.width * fill.height * 4);
   const bitmap = document.createElement('canvas');
   bitmap.width = fill.width;
@@ -116,7 +152,6 @@ function bitmapForColor(
     return undefined;
   }
   fillEach(ctx, fill.color, rects, 0, 0);
-  const limit = colorCapacityFor(fill.width, fill.height);
   while (byColor.size >= limit) {
     const oldest = byColor.values().next().value;
     if (oldest === undefined) {
@@ -124,7 +159,8 @@ function bitmapForColor(
     }
     evictBitmap(oldest);
   }
-  trimGlobalCache(byColor, bytes);
+  const protectedColors = Math.min(minCachedColors, limit);
+  trimGlobalCache(byColor, bytes, protectedColors);
   const entry: CachedBitmap = {
     byColor,
     color: fill.color,
@@ -142,6 +178,7 @@ function madeDrawing(fill: FillObject): FillDrawing {
   if (rects.length > maxRectsDrawnEachTime && typeof document !== 'undefined') {
     const byColor = new Map<string, CachedBitmap>();
     if (bitmapForColor(fill, rects, byColor) !== undefined) {
+      trackFill(fill.runs, byColor);
       return {
         kind: 'bitmaps',
         width: fill.width,

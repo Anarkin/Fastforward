@@ -81,6 +81,7 @@ export class PaintTool implements Tool {
   private readonly lastVersions = new Map<string, string>();
   private readonly onDisk = new Map<string, string>();
   private readonly servedBases = new ServedBaseCache();
+  private readonly reloading = new Map<string, number>();
   private readonly turns = new Map<string, Promise<unknown>>();
   private readonly savePathTurns = new Map<string, Promise<unknown>>();
   private readonly reservedSavePaths = new Set<string>();
@@ -144,12 +145,14 @@ export class PaintTool implements Tool {
           (evicted) => this.bumpRevision(evicted),
         );
       },
+      bumpRevision: (tabId) => this.bumpRevision(tabId),
       reserveSavePath: (folder, extension, options) =>
         this.reserveSavePath(folder, extension, options),
       postTabsToAll: () => this.postTabsToAll(),
       pagesShowing: (tabId) => this.pagesShowing(tabId),
       watchFile: (tabId, file) => this.watchFile(tabId, file),
-      postPainting: (page, tabId) => this.postPainting(page, tabId),
+      postPainting: (page, tabId, reset = false) =>
+        this.postPainting(page, tabId, false, false, reset),
     };
   }
 
@@ -245,31 +248,45 @@ export class PaintTool implements Tool {
     );
   }
 
-  private postPainting(
+  private async postPainting(
     page: Page,
     tabId: string,
     refresh = false,
     fromWatch = false,
     reset = false,
   ): Promise<void> {
-    return postTabPainting({
-      access: this.access,
-      shell: this.shell,
-      shown: this.shown,
-      captures: this.captures,
-      sessions: this.sessions,
-      servedBases: this.servedBases,
-      revisions: this.revisions,
-      lastVersions: this.lastVersions,
-      onDisk: this.onDisk,
-      paintTabOf: (id) => this.paintTabOf(id),
-      captureDisplayPath: (capture) => this.captureDisplayPath(capture),
-      page,
-      tabId,
-      refresh,
-      fromWatch,
-      reset,
-    });
+    if (reset) {
+      this.reloading.set(tabId, (this.reloading.get(tabId) ?? 0) + 1);
+    }
+    try {
+      await postTabPainting({
+        access: this.access,
+        shell: this.shell,
+        shown: this.shown,
+        captures: this.captures,
+        sessions: this.sessions,
+        servedBases: this.servedBases,
+        revisions: this.revisions,
+        lastVersions: this.lastVersions,
+        onDisk: this.onDisk,
+        paintTabOf: (id) => this.paintTabOf(id),
+        captureDisplayPath: (capture) => this.captureDisplayPath(capture),
+        page,
+        tabId,
+        refresh,
+        fromWatch,
+        reset,
+      });
+    } finally {
+      if (reset) {
+        const remaining = (this.reloading.get(tabId) ?? 1) - 1;
+        if (remaining > 0) {
+          this.reloading.set(tabId, remaining);
+        } else {
+          this.reloading.delete(tabId);
+        }
+      }
+    }
   }
 
   private watchFile(tabId: string, file: string): void {
@@ -335,6 +352,7 @@ export class PaintTool implements Tool {
     this.revisions.delete(tab.id);
     this.lastVersions.delete(tab.id);
     this.onDisk.delete(tab.id);
+    this.reloading.delete(tab.id);
     this.unwatchHidden(tab.id);
   }
 
@@ -388,6 +406,9 @@ export class PaintTool implements Tool {
         );
         return;
       case 'syncObjects': {
+        if (this.reloading.has(message.tab)) {
+          return;
+        }
         if (!this.sessions.withinRunBudget(message.tab, message.objects)) {
           this.shell.notice(page, {
             level: 'error',
@@ -409,6 +430,7 @@ export class PaintTool implements Tool {
         ) {
           const served = this.servedBases.get(message.tab);
           if (served !== undefined) {
+            this.servedBases.delete(message.tab);
             session.baseBytes = served.bytes;
             session.baseType = served.type;
             session.baseVersion ??= served.version;
@@ -423,6 +445,22 @@ export class PaintTool implements Tool {
         session.canvas = message.canvas;
         session.revision = message.revision;
         if (!hasEdits(message) && !this.sessions.isDirty(message.tab)) {
+          if (
+            session.baseBytes !== undefined &&
+            session.baseType !== undefined
+          ) {
+            this.servedBases.remember(
+              message.tab,
+              {
+                bytes: session.baseBytes,
+                type: session.baseType,
+                version:
+                  session.baseVersion ?? this.lastVersions.get(message.tab),
+              },
+              new Set(this.shown.values()),
+              (evicted) => this.bumpRevision(evicted),
+            );
+          }
           session.baseBytes = undefined;
           session.baseType = undefined;
           session.baseVersion = undefined;
@@ -503,7 +541,7 @@ export class PaintTool implements Tool {
           this.sessions.delete(message.tab);
           this.servedBases.delete(message.tab);
           this.postTabsToAll();
-          await this.postPainting(page, message.tab, true);
+          await this.postPainting(page, message.tab, true, false, true);
         });
         return;
       case 'limitReached':
@@ -741,6 +779,7 @@ export class PaintTool implements Tool {
     this.revisions.clear();
     this.lastVersions.clear();
     this.onDisk.clear();
+    this.reloading.clear();
     this.turns.clear();
     this.savePathTurns.clear();
     this.reservedSavePaths.clear();

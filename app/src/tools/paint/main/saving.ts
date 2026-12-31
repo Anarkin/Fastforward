@@ -86,6 +86,7 @@ export interface PaintSaveHost {
   readonly onDisk: Map<string, string>;
   readonly clearServedBase: (tabId: string) => void;
   readonly rememberServedBase: (tabId: string, base: ServedBase) => void;
+  readonly bumpRevision: (tabId: string) => void;
   readonly reserveSavePath: (
     folder: string,
     extension: string,
@@ -94,7 +95,11 @@ export interface PaintSaveHost {
   readonly postTabsToAll: () => void;
   readonly pagesShowing: (tabId: string) => Page[];
   readonly watchFile: (tabId: string, file: string) => void;
-  readonly postPainting: (page: Page, tabId: string) => Promise<void>;
+  readonly postPainting: (
+    page: Page,
+    tabId: string,
+    reset?: boolean,
+  ) => Promise<void>;
 }
 
 export async function defaultStatFile(file: string): Promise<{
@@ -200,9 +205,11 @@ function bytesToWrite(
   rendered: Uint8Array | undefined,
   revision: number,
   mime: string,
+  cleanAtStart = false,
 ): Uint8Array | undefined {
   if (rendered === undefined) {
-    return session !== undefined &&
+    return !cleanAtStart &&
+      session !== undefined &&
       (hasEdits(session) || session.revision !== revision)
       ? undefined
       : base;
@@ -266,11 +273,17 @@ export async function saveInPlace(
     });
     return false;
   }
+  const initialSession = host.sessions.ensure(tabId);
+  const initialTargetRevision = revision ?? initialSession.revision;
+  const cleanAtStart =
+    renderedBytes === undefined &&
+    !hasEdits(initialSession) &&
+    initialSession.revision === initialTargetRevision;
   if (!overwrite && (await asksToSaveOver(host, page, tabId, source))) {
     return false;
   }
   const session = host.sessions.ensure(tabId);
-  const targetRevision = revision ?? session.revision;
+  const targetRevision = initialTargetRevision;
   let baseBytes = session.baseBytes;
   let baseType = session.baseType;
   let baseVersion = session.baseVersion;
@@ -320,6 +333,7 @@ export async function saveInPlace(
     renderedBytes,
     targetRevision,
     targetMime,
+    cleanAtStart,
   );
   if (picture === undefined) {
     shell.notice(page, {
@@ -364,6 +378,30 @@ export async function saveInPlace(
   }
   setVersionOnDisk(host, tabId, diskVersion);
   session.savedRevision = targetRevision;
+  const baked =
+    hasEdits(session) &&
+    baseBytes === undefined &&
+    session.revision === targetRevision;
+  if (baked) {
+    session.objects = [];
+    session.canvas = undefined;
+    session.baseBytes = undefined;
+    session.baseType = undefined;
+    session.baseVersion = undefined;
+    session.savedSize = undefined;
+    session.savedRevision = session.revision;
+    host.clearServedBase(tabId);
+    host.bumpRevision(tabId);
+    host.postTabsToAll();
+    for (const shownPage of host.pagesShowing(tabId)) {
+      await host.postPainting(shownPage, tabId, true);
+    }
+    shell.notice(page, {
+      level: 'info',
+      message: strings.paint.savedTo(source),
+    });
+    return true;
+  }
   if (!hasEdits(session) && session.revision === session.savedRevision) {
     session.baseBytes = undefined;
     session.baseType = undefined;
@@ -563,6 +601,7 @@ export async function saveToFolder(
   const toWrite = kept.bytes;
   let reserved:
     { readonly path: string; readonly release: () => void } | undefined;
+  let baked = false;
   try {
     reserved = await host.reserveSavePath(folder, extension, { at });
     target = reserved.path;
@@ -576,6 +615,19 @@ export async function saveToFolder(
     if (latestSession !== undefined) {
       latestSession.savedRevision = targetRevision;
       if (
+        hasEdits(latestSession) &&
+        sourceBytes === undefined &&
+        latestSession.revision === targetRevision
+      ) {
+        baked = true;
+        latestSession.objects = [];
+        latestSession.canvas = undefined;
+        latestSession.baseBytes = undefined;
+        latestSession.baseType = undefined;
+        latestSession.baseVersion = undefined;
+        latestSession.savedSize = undefined;
+        latestSession.savedRevision = latestSession.revision;
+      } else if (
         !hasEdits(latestSession) &&
         latestSession.revision === latestSession.savedRevision
       ) {
@@ -593,6 +645,9 @@ export async function saveToFolder(
       }
     }
     shell.setRoot(tabId, target);
+    if (baked) {
+      host.bumpRevision(tabId);
+    }
   } catch (error) {
     shell.notice(page, {
       level: 'error',
@@ -618,7 +673,7 @@ export async function saveToFolder(
     host.watchFile(tabId, target);
   }
   for (const shownPage of pages) {
-    await host.postPainting(shownPage, tabId);
+    await host.postPainting(shownPage, tabId, baked);
   }
   shell.notice(page, {
     level: 'info',
