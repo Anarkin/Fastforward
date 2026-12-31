@@ -12,7 +12,10 @@ import {
   editorPointing,
 } from '../../../../../components/editing/page/pointing';
 import { pointerHeld } from '../../../../../components/editing/page/occurrences';
-import { EditorSurface } from '../../../../../components/editing/page/surface';
+import {
+  EditorSurface,
+  linesWrapped,
+} from '../../../../../components/editing/page/surface';
 
 const wide: TextWidths = {
   char: 1,
@@ -134,7 +137,7 @@ suite('Pointing at the text edited', () => {
   });
 });
 
-function mountedEditor() {
+function mountedEditor(wrapped = false) {
   const { window } = new JSDOM('<!doctype html><main></main>');
   Reflect.set(
     globalThis,
@@ -155,6 +158,7 @@ function mountedEditor() {
       ).join('\n'),
       extensions: [
         EditorState.allowMultipleSelections.of(true),
+        ...(wrapped ? [linesWrapped.of(true)] : []),
         editorPointing,
         EditorState.transactionExtender.of((tr) => {
           for (const effect of tr.effects) {
@@ -444,6 +448,150 @@ suite('Pointing drag lifecycle and auto-scroll', () => {
       assert.strictEqual(heldChanges.at(-1), false);
     } finally {
       view.destroy();
+    }
+  });
+
+  test('maps active range, word, line, and block drag grips across concurrent document edits without throwing RangeError', () => {
+    const { view, window, mouse } = mountedEditor();
+    const errors: unknown[] = [];
+    const onError = (event: ErrorEvent) => {
+      event.preventDefault();
+      errors.push(event.error);
+    };
+    window.addEventListener('error', onError);
+    try {
+      view.contentDOM.dispatchEvent(
+        mouse('mousedown', {
+          button: 0,
+          buttons: 1,
+          shiftKey: true,
+          altKey: true,
+          clientX: 40,
+          clientY: 360,
+        }),
+      );
+      view.dispatch({
+        changes: { from: 0, to: view.state.doc.length, insert: 'short' },
+      });
+      window.document.dispatchEvent(
+        mouse('mousemove', { buttons: 1, clientX: 60, clientY: 130 }),
+      );
+      vi.advanceTimersByTime(reachEvery);
+      assert.deepStrictEqual(errors, []);
+      assert.ok(view.state.selection.main.head <= view.state.doc.length);
+      window.document.dispatchEvent(mouse('mouseup', { button: 0 }));
+
+      view.dispatch({
+        changes: {
+          from: 0,
+          to: view.state.doc.length,
+          insert: 'alpha beta gamma\ndelta epsilon zeta\neta theta iota',
+        },
+      });
+      view.dispatch({
+        selection: EditorSelection.create([
+          EditorSelection.cursor(5),
+          EditorSelection.cursor(30),
+        ]),
+      });
+      view.contentDOM.dispatchEvent(
+        mouse('mousedown', {
+          button: 0,
+          buttons: 1,
+          altKey: true,
+          clientX: 50,
+          clientY: 50,
+        }),
+      );
+      view.dispatch({
+        changes: { from: 10, to: view.state.doc.length, insert: '' },
+      });
+      window.document.dispatchEvent(
+        mouse('mousemove', { buttons: 1, clientX: 30, clientY: 10 }),
+      );
+      assert.deepStrictEqual(errors, []);
+      assert.ok(
+        view.state.selection.ranges.every(
+          (range) => range.from >= 0 && range.to <= view.state.doc.length,
+        ),
+      );
+      window.document.dispatchEvent(mouse('mouseup', { button: 0 }));
+
+      for (const detail of [2, 3]) {
+        view.dispatch({
+          changes: {
+            from: 0,
+            to: view.state.doc.length,
+            insert: 'first word line\nsecond word line\nthird word line',
+          },
+        });
+        view.contentDOM.dispatchEvent(
+          mouse('mousedown', {
+            button: 0,
+            buttons: 1,
+            detail,
+            clientX: 60,
+            clientY: 50,
+          }),
+        );
+        view.dispatch({
+          changes: { from: 5, to: view.state.doc.length, insert: '' },
+        });
+        window.document.dispatchEvent(
+          mouse('mousemove', { buttons: 1, clientX: 20, clientY: 10 }),
+        );
+        assert.deepStrictEqual(errors, []);
+        assert.ok(view.state.selection.main.to <= view.state.doc.length);
+        window.document.dispatchEvent(mouse('mouseup', { button: 0 }));
+      }
+    } finally {
+      window.removeEventListener('error', onError);
+      view.destroy();
+    }
+
+    const wrapped = mountedEditor(true);
+    const wrappedErrors: unknown[] = [];
+    const onWrappedError = (event: ErrorEvent) => {
+      event.preventDefault();
+      wrappedErrors.push(event.error);
+    };
+    wrapped.window.addEventListener('error', onWrappedError);
+    try {
+      Object.defineProperty(wrapped.view.contentDOM, 'clientWidth', {
+        configurable: true,
+        value: 100,
+      });
+      wrapped.view.refit();
+      wrapped.view.contentDOM.dispatchEvent(
+        wrapped.mouse('mousedown', {
+          button: 0,
+          buttons: 1,
+          shiftKey: true,
+          altKey: true,
+          clientX: 40,
+          clientY: 60,
+        }),
+      );
+      wrapped.view.dispatch({
+        changes: {
+          from: 0,
+          to: wrapped.view.state.doc.length,
+          insert: 'short',
+        },
+      });
+      wrapped.window.document.dispatchEvent(
+        wrapped.mouse('mousemove', { buttons: 1, clientX: 60, clientY: 10 }),
+      );
+      assert.deepStrictEqual(wrappedErrors, []);
+      assert.ok(
+        wrapped.view.state.selection.main.head <= wrapped.view.state.doc.length,
+      );
+      wrapped.window.document.dispatchEvent(
+        wrapped.mouse('mouseup', { button: 0 }),
+      );
+    } finally {
+      wrapped.window.removeEventListener('error', onWrappedError);
+      wrapped.view.destroy();
     }
   });
 });

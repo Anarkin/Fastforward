@@ -15,6 +15,7 @@ import {
   surfacePlugin,
   type EditorSurface,
   type SurfacePart,
+  type SurfaceUpdate,
 } from './surface';
 import { charAtColumn, columnAt } from '../../../lib/page/columns';
 import { clicked, released } from '../../../lib/shared/keymap';
@@ -23,7 +24,11 @@ import { pointerHeld } from './occurrences';
 import { gridOf, type Grid } from './grid';
 import { rowsOf } from './rowSteps';
 import { wordRangeAt } from './textSteps';
-import { charAt, columnIn } from '../../../components/cells/page/textPlaces';
+import {
+  charAt,
+  columnIn,
+  rowHolding,
+} from '../../../components/cells/page/textPlaces';
 import { grippedReach } from '../../../components/cells/page/textSelection';
 
 export interface Pointed {
@@ -201,6 +206,43 @@ class Pointing implements SurfacePart {
   private reachColumns = 0;
 
   constructor(private readonly view: EditorSurface) {}
+
+  update(update: SurfaceUpdate): void {
+    if (!update.docChanged || this.grip === undefined) {
+      return;
+    }
+    const { grip } = this;
+    if (grip.kind === 'range') {
+      this.grip = {
+        kind: 'range',
+        anchor: update.changes.mapPos(grip.anchor),
+        others: grip.others.map((range) => range.map(update.changes)),
+      };
+    } else if (grip.kind === 'block') {
+      const pos = update.changes.mapPos(grip.from.pos);
+      const line = update.state.doc.lineAt(pos);
+      const grid = gridOf(this.view);
+      const row =
+        grid?.columns === undefined
+          ? 0
+          : rowHolding(rowsOf(grid, line), pos - line.from, grip.from.assoc);
+      this.grip = {
+        kind: 'block',
+        from: {
+          ...grip.from,
+          pos,
+          line: line.number,
+          row,
+        },
+      };
+    } else {
+      this.grip = {
+        kind: grip.kind,
+        from: update.changes.mapPos(grip.from),
+        to: update.changes.mapPos(grip.to),
+      };
+    }
+  }
 
   destroy(): void {
     this.holding = false;

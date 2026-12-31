@@ -385,4 +385,78 @@ suite('Editing files on disk', () => {
     assert.strictEqual(reads, 1);
     assert.strictEqual(stamps, 0);
   });
+
+  test('refuses non-regular files and devices without reading or stamping, and enforces maxEditedBytes inside readFile', async () => {
+    const base = editingFiles({
+      watch: () => () => {},
+      codePage: () => Promise.resolve('utf-8'),
+      readOnlyCopy: () => false,
+      copySaved: () => Promise.resolve(true),
+    });
+    const deviceTarget = process.platform === 'win32' ? 'CON' : '/dev/null';
+    const stat = await base.statFile(deviceTarget);
+    assert.notStrictEqual(stat, undefined);
+    assert.strictEqual(stat?.folder, false);
+    assert.strictEqual(Reflect.get(Object(stat), 'isFile'), false);
+
+    let readStarts = 0;
+    let reads = 0;
+    let stamps = 0;
+    const access = {
+      ...base,
+      readStart: async (target: string) => {
+        readStarts += 1;
+        return base.readStart(target);
+      },
+      readFile: async (target: string) => {
+        reads += 1;
+        return base.readFile(target);
+      },
+      stampOf: async (target: string) => {
+        stamps += 1;
+        return base.stampOf(target);
+      },
+    };
+    const page = new EditorPage();
+    const edits = new Editing(access, {
+      post: (shownIn, message) =>
+        shownIn.post({ type: 'tool', tool: 'editor', message }),
+      notice: () => {},
+      namesChanged: () => {},
+      pagesShowing: () => [page],
+      shows: () => true,
+      holds: () => true,
+      pagesHolding: () => [page],
+      openEdit: () => Promise.resolve(),
+    });
+    assert.notStrictEqual(await edits.refusal(deviceTarget), undefined);
+    await edits.show(page, '1', deviceTarget);
+    assert.notStrictEqual(page.last('editing')?.error, undefined);
+    assert.strictEqual(readStarts, 0);
+    assert.strictEqual(reads, 0);
+    assert.strictEqual(stamps, 0);
+
+    const grown = path.join(folder, 'grown.log');
+    fs.writeFileSync(grown, '');
+    fs.truncateSync(grown, 50 * 1024 * 1024 + 1);
+    const grownEdits = new Editing(
+      {
+        ...base,
+        statFile: () => Promise.resolve(undefined),
+      },
+      {
+        post: (shownIn, message) =>
+          shownIn.post({ type: 'tool', tool: 'editor', message }),
+        notice: () => {},
+        namesChanged: () => {},
+        pagesShowing: () => [page],
+        shows: () => true,
+        holds: () => true,
+        pagesHolding: () => [page],
+        openEdit: () => Promise.resolve(),
+      },
+    );
+    await grownEdits.show(page, '2', grown);
+    assert.ok(JSON.stringify(page.last('editing')?.error).includes('50 MB'));
+  });
 });

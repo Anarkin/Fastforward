@@ -85,3 +85,29 @@ export function postEditedText(
       : read.startAt !== undefined && { at: read.startAt }),
   });
 }
+
+export function postTextSaved(
+  shell: EditingShell,
+  page: Page,
+  tab: string,
+  text: EditedText,
+  committed: {
+    readonly savedVersion: number | undefined;
+    readonly changes?: unknown;
+  },
+  fromGeneration: number,
+): void {
+  if (committed.savedVersion === undefined) {
+    return;
+  }
+  shell.post(page, {
+    type: 'textSaved',
+    tab,
+    version: committed.savedVersion,
+    ...(text.generation > 0 && { generation: text.generation }),
+    ...(committed.changes !== undefined && {
+      fromGeneration,
+      changes: committed.changes,
+    }),
+  });
+}

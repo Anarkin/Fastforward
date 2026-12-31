@@ -1,7 +1,7 @@
 import * as assert from 'node:assert';
 import { ChangeSet } from '@codemirror/state';
 import { suite, test, vi } from 'vitest';
-import { NotPutBack } from '../../../../../lib/main/fileSaving';
+import { NotPutBack, ReadOnlyFile } from '../../../../../lib/main/fileSaving';
 import { maxEditedBytes } from '../../../../../tools/editor/main/editingLoad';
 import { fakeRecovery } from '../../../../helpers/fakeRecovery';
 import { EditorPage, editing, editFrom, settled } from './editingFixtures';
@@ -556,5 +556,193 @@ suite('Editor save lifecycle and encoding races', () => {
     assert.notStrictEqual(fresh.watchers[0], initialWatcher);
     await fresh.changeOnDisk('fresh.txt', 'outside\n');
     assert.strictEqual(freshPage.last('editedText')?.shown.text, 'outside\n');
+  });
+
+  test('clears savingOver on reload, markBack, unencodable refusal, and non-ReadOnlyFile save errors so askChangedOnDisk is never bypassed', async () => {
+    const reloadFiles: Record<string, string | Uint8Array> = {
+      'read-only.txt': 'v1\n',
+    };
+    const reloadCase = editing(reloadFiles);
+    const reloadPage = new EditorPage();
+    reloadCase.showing.push(reloadPage);
+    await reloadCase.edits.show(reloadPage, '1', 'read-only.txt');
+    await reloadCase.edits.receive(reloadPage, {
+      type: 'readEdited',
+      tab: '1',
+    });
+    await reloadCase.edits.receive(reloadPage, typed(0, 'A', 3));
+    await reloadCase.changeOnDisk('read-only.txt', 'v2\n');
+    assert.strictEqual(
+      await reloadCase.edits.save(reloadPage, '1', { changed: true }),
+      false,
+    );
+    assert.strictEqual(reloadPage.last('askOverwrite')?.tab, '1');
+
+    await reloadCase.changeOnDisk('read-only.txt', 'v3\n');
+    await reloadCase.edits.receive(reloadPage, {
+      type: 'reloadEdited',
+      tab: '1',
+    });
+    const afterReload = reloadPage.last('editedText')?.shown;
+    assert.ok(afterReload);
+    await reloadCase.edits.receive(reloadPage, {
+      type: 'editText',
+      tab: '1',
+      update: {
+        version: afterReload.version,
+        generation: afterReload.generation,
+        changes: ChangeSet.of({ from: 0, insert: 'B' }, 3).toJSON(),
+      },
+    });
+    await reloadCase.changeOnDisk('read-only.txt', 'v2\n');
+    const asksBefore = reloadPage.messages.filter(
+      (each) => each.type === 'askChangedOnDisk',
+    ).length;
+    assert.strictEqual(
+      await reloadCase.edits.save(reloadPage, '1', { readOnly: true }),
+      false,
+    );
+    assert.strictEqual(
+      reloadPage.messages.filter((each) => each.type === 'askChangedOnDisk')
+        .length,
+      asksBefore + 1,
+    );
+
+    const unencFiles: Record<string, string | Uint8Array> = {
+      'cp.txt': 'caf\xe9\n',
+    };
+    const unencCase = editing(unencFiles);
+    const unencPage = new EditorPage();
+    unencCase.showing.push(unencPage);
+    await unencCase.edits.show(unencPage, '1', 'cp.txt');
+    await unencCase.edits.receive(unencPage, { type: 'readEdited', tab: '1' });
+    await unencCase.edits.receive(unencPage, typed(0, '中', 5));
+    await unencCase.changeOnDisk('cp.txt', 'v2\n');
+    assert.strictEqual(
+      await unencCase.edits.save(unencPage, '1', { changed: true }),
+      false,
+    );
+    await unencCase.edits.receive(unencPage, {
+      type: 'editText',
+      tab: '1',
+      update: {
+        version: 1,
+        changes: ChangeSet.of({ from: 0, to: 1, insert: 'X' }, 6).toJSON(),
+      },
+    });
+    assert.strictEqual(await unencCase.edits.save(unencPage, '1'), false);
+    assert.strictEqual(unencPage.last('askChangedOnDisk')?.tab, '1');
+
+    const failFiles: Record<string, string | Uint8Array> = {
+      'kept-beside.txt': 'v1\n',
+    };
+    const failCase = editing(failFiles);
+    const failPage = new EditorPage();
+    failCase.showing.push(failPage);
+    await failCase.edits.show(failPage, '1', 'kept-beside.txt');
+    await failCase.edits.receive(failPage, { type: 'readEdited', tab: '1' });
+    await failCase.edits.receive(failPage, typed(0, 'A', 3));
+    await failCase.changeOnDisk('kept-beside.txt', 'v2\n');
+    assert.strictEqual(
+      await failCase.edits.save(failPage, '1', { changed: true }),
+      false,
+    );
+    assert.strictEqual(await failCase.edits.save(failPage, '1'), false);
+    assert.strictEqual(failPage.last('askChangedOnDisk')?.tab, '1');
+
+    const backFiles: Record<string, string | Uint8Array> = {
+      'read-only.txt': 'v1\n',
+    };
+    const backCase = editing(backFiles);
+    const backPage = new EditorPage();
+    backCase.showing.push(backPage);
+    await backCase.edits.show(backPage, '1', 'read-only.txt');
+    await backCase.edits.receive(backPage, { type: 'readEdited', tab: '1' });
+    await backCase.edits.receive(backPage, typed(0, 'A', 3));
+    await backCase.deleteOnDisk('read-only.txt');
+    assert.strictEqual(
+      await backCase.edits.save(backPage, '1', { changed: true }),
+      false,
+    );
+    await backCase.changeOnDisk('read-only.txt', 'v1\n');
+    await backCase.deleteOnDisk('read-only.txt');
+    const backAsksBefore = backPage.messages.filter(
+      (each) => each.type === 'askChangedOnDisk',
+    ).length;
+    assert.strictEqual(
+      await backCase.edits.save(backPage, '1', { readOnly: true }),
+      false,
+    );
+    assert.strictEqual(
+      backPage.messages.filter((each) => each.type === 'askChangedOnDisk')
+        .length,
+      backAsksBefore + 1,
+    );
+
+    let isReadOnly = true;
+    const plainFiles: Record<string, string | Uint8Array> = {
+      'note.txt': 'v1\n',
+    };
+    const plainCase = editing(plainFiles);
+    const baseSave = plainCase.access.saveFile;
+    Object.assign(plainCase.access, {
+      saveFile: (file: string, bytes: Uint8Array, overwrite: boolean) =>
+        isReadOnly && !overwrite
+          ? Promise.reject(new ReadOnlyFile(file))
+          : baseSave(file, bytes, overwrite),
+    });
+    const plainPage = new EditorPage();
+    plainCase.showing.push(plainPage);
+    await plainCase.edits.show(plainPage, '1', 'note.txt');
+    await plainCase.edits.receive(plainPage, { type: 'readEdited', tab: '1' });
+    await plainCase.edits.receive(plainPage, typed(0, 'A', 3));
+    await plainCase.changeOnDisk('note.txt', 'v2\n');
+    assert.strictEqual(
+      await plainCase.edits.save(plainPage, '1', { changed: true }),
+      false,
+    );
+    assert.strictEqual(plainPage.last('askOverwrite')?.tab, '1');
+    isReadOnly = false;
+    const plainAsksBefore = plainPage.messages.filter(
+      (each) => each.type === 'askChangedOnDisk',
+    ).length;
+    assert.strictEqual(await plainCase.edits.save(plainPage, '1'), false);
+    assert.strictEqual(
+      plainPage.messages.filter((each) => each.type === 'askChangedOnDisk')
+        .length,
+      plainAsksBefore + 1,
+    );
+
+    const revertFiles: Record<string, string | Uint8Array> = {
+      'read-only.txt': 'v1\n',
+    };
+    const revertCase = editing(revertFiles);
+    const revertPage = new EditorPage();
+    revertCase.showing.push(revertPage);
+    await revertCase.edits.show(revertPage, '1', 'read-only.txt');
+    await revertCase.edits.receive(revertPage, {
+      type: 'readEdited',
+      tab: '1',
+    });
+    await revertCase.edits.receive(revertPage, typed(0, 'A', 3));
+    await revertCase.changeOnDisk('read-only.txt', 'v2\n');
+    assert.strictEqual(
+      await revertCase.edits.save(revertPage, '1', { changed: true }),
+      false,
+    );
+    await revertCase.changeOnDisk('read-only.txt', 'v1\n');
+    await revertCase.changeOnDisk('read-only.txt', 'v2\n');
+    const revertAsksBefore = revertPage.messages.filter(
+      (each) => each.type === 'askChangedOnDisk',
+    ).length;
+    assert.strictEqual(
+      await revertCase.edits.save(revertPage, '1', { readOnly: true }),
+      false,
+    );
+    assert.strictEqual(
+      revertPage.messages.filter((each) => each.type === 'askChangedOnDisk')
+        .length,
+      revertAsksBefore + 1,
+    );
   });
 });

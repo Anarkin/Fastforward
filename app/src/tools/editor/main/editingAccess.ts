@@ -12,9 +12,14 @@ import type { TextDefaults } from './textDefaults';
 export interface EditingAccess {
   readonly readFile: (file: string) => Promise<Buffer>;
   readonly readStart: (file: string) => Promise<Buffer>;
-  readonly statFile: (
-    file: string,
-  ) => Promise<{ readonly folder: boolean; readonly size: number } | undefined>;
+  readonly statFile: (file: string) => Promise<
+    | {
+        readonly folder: boolean;
+        readonly isFile: boolean;
+        readonly size: number;
+      }
+    | undefined
+  >;
   readonly stampOf: (file: string) => Promise<string | undefined>;
   readonly watch: (file: string, onChange: () => void) => () => void;
   readonly saveFile: (

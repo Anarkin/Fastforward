@@ -262,6 +262,13 @@ suite('Text being edited', () => {
     assert.deepStrictEqual(edited.commitSave(prepared), {
       appliedFixes: true,
       savedVersion: 2,
+      changes: ChangeSet.of(
+        [
+          { from: 7, to: 9 },
+          { from: 9, insert: '\n' },
+        ],
+        9,
+      ).toJSON(),
     });
     assert.strictEqual(edited.shown().text, 'one\ntwo\n');
     assert.strictEqual(edited.changed(), false);

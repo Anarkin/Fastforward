@@ -482,9 +482,14 @@ suite('Saving a file edited', () => {
     );
     assert.strictEqual(readOnlyCase.edits.unsaved('1'), false);
     assert.deepStrictEqual(readOnlyRecovery.copies(), {});
-    assert.strictEqual(readOnlyPage.last('editedText')?.shown.text, 'one\n');
-    assert.strictEqual(readOnlyPage.last('editedText')?.reloaded, true);
+    assert.strictEqual(readOnlyPage.last('textSaved')?.version, 2);
+    assert.notStrictEqual(readOnlyPage.last('textSaved')?.changes, undefined);
     assert.strictEqual(readOnlyPage.last('editing')?.version, 2);
+    await readOnlyCase.edits.receive(readOnlyPage, {
+      type: 'readEdited',
+      tab: '1',
+    });
+    assert.strictEqual(readOnlyPage.last('editedText')?.shown.text, 'one\n');
 
     const keptBeside = editing({ 'kept-beside.txt': 'one\n' }, trimRules);
     const keptBesidePage = new EditorPage();
@@ -604,13 +609,21 @@ suite('Saving a file edited', () => {
       true,
     );
     assert.strictEqual(cleanReadOnly.saved[0]?.bytes, 'one\n');
+    assert.notStrictEqual(
+      cleanReadOnlyPage.last('textSaved')?.changes,
+      undefined,
+    );
+    await cleanReadOnly.edits.receive(cleanReadOnlyPage, {
+      type: 'readEdited',
+      tab: '1',
+    });
     assert.strictEqual(
       cleanReadOnlyPage.last('editedText')?.shown.text,
       'one\n',
     );
   });
 
-  test('bumps generation when saving fixes reload the document and keeps state consistent on NotPutBack and savedReadOf failures', async () => {
+  test('bumps generation when saving fixes commit via textSaved and keeps state consistent on NotPutBack and savedReadOf failures', async () => {
     const genCase = editing({ 'a.txt': 'one' }, () =>
       Promise.resolve({
         ending: 'lf' as const,
@@ -631,11 +644,13 @@ suite('Saving a file edited', () => {
       editFrom(genPage, '1', { from: 0, insert: 'a' }),
     );
     assert.strictEqual(await genCase.edits.save(genPage, '1'), true);
-    const reloaded = genPage.last('editedText');
-    assert.strictEqual(reloaded?.reloaded, true);
-    assert.strictEqual(reloaded?.shown.text, 'aone\n');
-    assert.strictEqual(reloaded?.shown.version, 2);
-    assert.notStrictEqual(reloaded?.shown.generation ?? 0, initialGen);
+    const saved = genPage.last('textSaved');
+    assert.strictEqual(saved?.version, 2);
+    assert.strictEqual(saved?.fromGeneration, initialGen);
+    assert.notStrictEqual(saved?.generation ?? 0, initialGen);
+    assert.notStrictEqual(saved?.changes, undefined);
+    assert.strictEqual(genPage.last('editing')?.version, 2);
+    assert.strictEqual(genPage.last('editing')?.generation, saved?.generation);
     await genCase.edits.receive(genPage, {
       type: 'editText',
       tab: '1',

@@ -121,6 +121,9 @@ export class InputSession {
     host.scroller?.addEventListener('scroll', this.scrolled, {
       passive: true,
     });
+    host.scroller?.addEventListener('scrollend', this.scrollEnded, {
+      passive: true,
+    });
     this.place();
   }
 
@@ -172,6 +175,7 @@ export class InputSession {
   destroy(): void {
     const { context } = this;
     this.host.scroller?.removeEventListener('scroll', this.scrolled);
+    this.host.scroller?.removeEventListener('scrollend', this.scrollEnded);
     if (context === undefined) {
       return;
     }
@@ -223,15 +227,21 @@ export class InputSession {
             deletes,
           );
     if (differs === undefined) {
-      const selection = EditorSelection.single(
+      const anchor = Math.max(
+        0,
         Math.min(this.inEditor(event.selectionStart), docLength),
+      );
+      const head = Math.max(
+        0,
         Math.min(this.inEditor(event.selectionEnd), docLength),
       );
-      if (
-        selection.main.anchor !== main.anchor ||
-        selection.main.head !== main.head
-      ) {
-        view.dispatch({ selection, userEvent: 'select' });
+      if (anchor !== main.anchor || head !== main.head) {
+        view.dispatch({
+          selection: view.state.selection.replaceRange(
+            EditorSelection.range(anchor, head),
+          ),
+          userEvent: 'select',
+        });
       }
       return;
     }
@@ -302,9 +312,17 @@ export class InputSession {
     if (context === undefined) {
       return;
     }
+    const docLength = host.state.doc.length;
+    const start = Math.max(
+      0,
+      Math.min(this.inEditor(event.rangeStart), docLength),
+    );
+    const end = Math.max(
+      start,
+      Math.min(this.inEditor(event.rangeEnd), docLength),
+    );
     const bounds: DOMRect[] = [];
-    const end = this.inEditor(event.rangeEnd);
-    for (let at = this.inEditor(event.rangeStart); at < end; at++) {
+    for (let at = start; at < end; at++) {
       const cell = host.cellOf(at, 1);
       if (cell === undefined) {
         return;
@@ -317,6 +335,7 @@ export class InputSession {
   private readonly began = () => {
     this.composing = true;
     this.started = false;
+    this.place();
   };
 
   private readonly ended = () => {
@@ -333,6 +352,10 @@ export class InputSession {
     if (this.composing) {
       this.place();
     }
+  };
+
+  private readonly scrollEnded = () => {
+    this.place();
   };
 
   private place(): void {

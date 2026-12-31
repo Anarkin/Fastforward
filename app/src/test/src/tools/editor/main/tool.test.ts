@@ -238,18 +238,18 @@ suite('Editor tool', () => {
 
     const readGate = Promise.withResolvers<void>();
     const enteredRead = Promise.withResolvers<void>();
-    const realRead = fs.promises.readFile;
+    const realOpen = fs.promises.open;
     let blocked = false;
     replaceBuiltin(
       fs.promises,
-      'readFile',
-      async (...args: Parameters<typeof realRead>) => {
+      'open',
+      async (...args: Parameters<typeof realOpen>) => {
         if (!blocked && args[0] === slow) {
           blocked = true;
           enteredRead.resolve();
           await readGate.promise;
         }
-        return realRead(...args);
+        return realOpen(...args);
       },
     );
     try {
@@ -260,7 +260,7 @@ suite('Editor tool', () => {
       await showingFirst;
       await settled();
     } finally {
-      replaceBuiltin(fs.promises, 'readFile', realRead);
+      replaceBuiltin(fs.promises, 'open', realOpen);
     }
     assert.strictEqual(page.last('editing')?.tab, '2');
     assert.deepStrictEqual(
@@ -308,18 +308,18 @@ suite('Editor tool', () => {
 
     const readGate = Promise.withResolvers<void>();
     const enteredRead = Promise.withResolvers<void>();
-    const realRead = fs.promises.readFile;
+    const realOpen = fs.promises.open;
     let blocked = false;
     replaceBuiltin(
       fs.promises,
-      'readFile',
-      async (...args: Parameters<typeof realRead>) => {
+      'open',
+      async (...args: Parameters<typeof realOpen>) => {
         if (!blocked && args[0] === second) {
           blocked = true;
           enteredRead.resolve();
           await readGate.promise;
         }
-        return realRead(...args);
+        return realOpen(...args);
       },
     );
     try {
@@ -330,7 +330,7 @@ suite('Editor tool', () => {
       await openingSecond;
       await settled();
     } finally {
-      replaceBuiltin(fs.promises, 'readFile', realRead);
+      replaceBuiltin(fs.promises, 'open', realOpen);
     }
 
     assert.deepStrictEqual(events, [`unwatch:${first}`]);

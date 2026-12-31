@@ -249,6 +249,7 @@ interface PreparedSave {
   readonly encoded: EncodedText;
   readonly baseVersion: number;
   readonly hasFixes: boolean;
+  readonly changes: ChangeSet | undefined;
   readonly checkpoint: Saved;
 }
 
@@ -408,8 +409,9 @@ export class EditedText {
     let doc = this.doc;
     let strays = this.strays;
     let kept = this.kept;
+    let changes: ChangeSet | undefined;
     if (hasFixes) {
-      const changes = ChangeSet.of(specs, this.doc.length);
+      changes = ChangeSet.of(specs, this.doc.length);
       doc = changes.apply(this.doc);
       strays = movedMarks(this.strays, changes);
       kept = movedMarks(this.kept, changes);
@@ -434,6 +436,7 @@ export class EditedText {
       encoded,
       baseVersion: this.version,
       hasFixes,
+      changes,
       checkpoint,
     };
   }
@@ -441,20 +444,25 @@ export class EditedText {
   commitSave(prepared: PreparedSave): {
     readonly appliedFixes: boolean;
     readonly savedVersion: number | undefined;
+    readonly changes?: unknown;
   } {
     const unchangedDuringSave =
       this.version === prepared.baseVersion &&
       this.encoding === prepared.checkpoint.encoding &&
       this.bom === prepared.checkpoint.bom &&
       this.ending === prepared.checkpoint.ending;
-    if (prepared.hasFixes && unchangedDuringSave) {
+    if (prepared.changes !== undefined && unchangedDuringSave) {
       this.doc = prepared.checkpoint.doc;
       this.strays = prepared.checkpoint.strays;
       this.kept = prepared.checkpoint.kept;
       this.version += 1;
       this.last = { ...prepared.checkpoint, version: this.version };
       this.sinceSaved = ChangeSet.empty(this.doc.length);
-      return { appliedFixes: true, savedVersion: this.version };
+      return {
+        appliedFixes: true,
+        savedVersion: this.version,
+        changes: prepared.changes.toJSON(),
+      };
     }
     this.last = {
       ...prepared.checkpoint,

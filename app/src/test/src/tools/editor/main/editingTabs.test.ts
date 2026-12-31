@@ -1,4 +1,5 @@
 import * as assert from 'node:assert';
+import { ChangeSet } from '@codemirror/state';
 import { suite, test } from 'vitest';
 import type { EditingMessage } from '../../../../../tools/editor/main/editing';
 import {
@@ -465,5 +466,96 @@ suite('Editing a file in a tab', () => {
       file: 'other/.editorconfig',
     });
     assert.deepStrictEqual(editedSources, [indentConfig, tabConfig]);
+  });
+
+  test('preserves gone state, recovery copy, unsaved prompt, and askChangedOnDisk when a dirty file is deleted externally and edits are undone', async () => {
+    const { recovery, copies } = fakeRecovery();
+    const { edits, showing, saved, notices, deleteOnDisk, changeOnDisk } =
+      editing({ 'notes.txt': 'one\n' }, undefined, undefined, recovery);
+    const page = new EditorPage();
+    showing.push(page);
+    await edits.show(page, '1', 'notes.txt');
+    await edits.receive(page, { type: 'readEdited', tab: '1' });
+    await edits.receive(page, editFrom(page, '1', { from: 0, insert: 'X' }));
+    assert.strictEqual(edits.unsaved('1'), true);
+
+    await deleteOnDisk('notes.txt');
+    assert.strictEqual(page.last('editing')?.made, true);
+    assert.strictEqual(edits.unsaved('1'), true);
+    assert.deepStrictEqual(Object.keys(copies()), ['editor 1']);
+    assert.deepStrictEqual(notices, [
+      plainOf(strings.editor.goneOutside('notes.txt')),
+    ]);
+
+    assert.strictEqual(await edits.save(page, '1'), false);
+    assert.strictEqual(page.last('askChangedOnDisk')?.tab, '1');
+    assert.deepStrictEqual(saved, []);
+
+    await edits.receive(page, {
+      type: 'editText',
+      tab: '1',
+      update: {
+        version: 1,
+        changes: ChangeSet.of({ from: 0, to: 1, insert: '' }, 5).toJSON(),
+      },
+    });
+    assert.strictEqual(edits.unsaved('1'), true);
+    assert.strictEqual(page.last('editing')?.made, true);
+    assert.deepStrictEqual(Object.keys(copies()), ['editor 1']);
+
+    await changeOnDisk('notes.txt', 'one\n');
+    assert.strictEqual(edits.unsaved('1'), false);
+    assert.strictEqual(page.last('editing')?.made, undefined);
+    assert.deepStrictEqual(copies(), {});
+
+    await edits.receive(page, {
+      type: 'editText',
+      tab: '1',
+      update: {
+        version: 2,
+        changes: ChangeSet.of({ from: 0, insert: 'Y' }, 4).toJSON(),
+      },
+    });
+    assert.strictEqual(await edits.save(page, '1'), true);
+    assert.deepStrictEqual(
+      saved.map(({ bytes }) => bytes),
+      ['Yone\n'],
+    );
+
+    const replacedRecovery = fakeRecovery();
+    const replaced = editing(
+      { 'again.txt': 'one\n' },
+      undefined,
+      undefined,
+      replacedRecovery.recovery,
+    );
+    const replacedPage = new EditorPage();
+    replaced.showing.push(replacedPage);
+    await replaced.edits.show(replacedPage, '1', 'again.txt');
+    await replaced.edits.receive(replacedPage, {
+      type: 'readEdited',
+      tab: '1',
+    });
+    await replaced.edits.receive(
+      replacedPage,
+      editFrom(replacedPage, '1', { from: 0, insert: 'X' }),
+    );
+    await replaced.deleteOnDisk('again.txt');
+    await replaced.changeOnDisk('again.txt', 'other\n');
+    assert.strictEqual(replacedPage.last('editing')?.made, undefined);
+    await replaced.deleteOnDisk('again.txt');
+    assert.strictEqual(replacedPage.last('editing')?.made, true);
+    await replaced.edits.receive(replacedPage, {
+      type: 'editText',
+      tab: '1',
+      update: {
+        version: 1,
+        changes: ChangeSet.of({ from: 0, to: 1, insert: '' }, 5).toJSON(),
+      },
+    });
+    assert.strictEqual(replaced.edits.unsaved('1'), true);
+    assert.deepStrictEqual(Object.keys(replacedRecovery.copies()), [
+      'editor 1',
+    ]);
   });
 });

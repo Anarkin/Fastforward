@@ -31,6 +31,10 @@ import {
 
 export const maxEditedBytes = 50 * 1024 * 1024;
 
+export class FileTooLarge extends Error {}
+
+const notAFile = new Error('Not a file');
+
 export interface Read {
   readonly text: EditedText | undefined;
   readonly size?: number;
@@ -54,6 +58,9 @@ export async function refusalOf(
   if (stat.folder) {
     return strings.editor.folder(named);
   }
+  if (!stat.isFile) {
+    return strings.textFile.couldNotRead(named, reasonOf(notAFile));
+  }
   if (stat.size > maxEditedBytes) {
     return strings.editor.tooLarge(named);
   }
@@ -71,18 +78,36 @@ export async function loadEditedFile(
   startByte?: number,
 ): Promise<Read> {
   const stat = await access.statFile(file).catch(() => undefined);
-  if (stat !== undefined && !stat.folder && stat.size > maxEditedBytes) {
-    return {
-      text: undefined,
-      error: strings.editor.tooLarge(file),
-      made: false,
-      stamp: await access.stampOf(file),
-    };
+  if (stat !== undefined && !stat.folder) {
+    if (!stat.isFile) {
+      return {
+        text: undefined,
+        error: strings.textFile.couldNotRead(file, reasonOf(notAFile)),
+        made: false,
+        stamp: undefined,
+      };
+    }
+    if (stat.size > maxEditedBytes) {
+      return {
+        text: undefined,
+        error: strings.editor.tooLarge(file),
+        made: false,
+        stamp: await access.stampOf(file),
+      };
+    }
   }
   let bytes: Buffer;
   try {
     bytes = await access.readFile(file);
   } catch (error) {
+    if (error instanceof FileTooLarge) {
+      return {
+        text: undefined,
+        error: strings.editor.tooLarge(file),
+        made: false,
+        stamp: await access.stampOf(file),
+      };
+    }
     if (hasCode(error, 'ENOENT')) {
       const defaults = await access.textDefaults?.(file, true);
       return {

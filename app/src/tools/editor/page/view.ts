@@ -10,7 +10,9 @@ import {
   useRef,
   useState,
 } from 'react';
+import { isolateHistory } from '@codemirror/commands';
 import {
+  ChangeSet,
   Compartment,
   EditorSelection,
   EditorState,
@@ -28,7 +30,7 @@ import {
   type FindAsk,
   type FindCount,
 } from '../../../components/editing/page/find';
-import { markedSaved, savingFixes } from './saving';
+import { markedSaved } from './saving';
 import { endingsChanged, endingsField, endingsSent } from './endings';
 import { keptRestored, keptSent } from './undecodedBytes';
 import { endingsShownOf, type EndingsShown } from './endingsLabel';
@@ -174,6 +176,7 @@ export function useEditorView(
     let place: EditorPlace | undefined;
     let keepTimer: ReturnType<typeof setTimeout> | undefined;
     let flushed = false;
+    let applyingSaved = false;
     const keepState = (state: EditorState) => {
       if (shown.awaiting) {
         return;
@@ -241,10 +244,6 @@ export function useEditorView(
           if (shown.awaiting) {
             return;
           }
-          const fixes = savingFixes(shown.state);
-          if (fixes !== undefined) {
-            shown.dispatch(fixes);
-          }
           saveText(tab);
         },
         find: () => setFindAsk(findAskOf(false, shown.state)),
@@ -275,18 +274,20 @@ export function useEditorView(
           place = placeMapped(place, update.changes);
         }
         if (update.docChanged || converted || restored) {
-          const changes: unknown = update.docChanged
-            ? update.changes.toJSON()
-            : undefined;
-          editText(tab, {
-            version,
-            ...(generation > 0 && { generation }),
-            ...(update.docChanged && { changes }),
-            ...(converted && {
-              endings: endingsSent(update.state.field(endingsField)),
-            }),
-            ...(restored && { kept: keptSent(update.state) }),
-          });
+          if (!applyingSaved) {
+            const changes: unknown = update.docChanged
+              ? update.changes.toJSON()
+              : undefined;
+            editText(tab, {
+              version,
+              ...(generation > 0 && { generation }),
+              ...(update.docChanged && { changes }),
+              ...(converted && {
+                endings: endingsSent(update.state.field(endingsField)),
+              }),
+              ...(restored && { kept: keptSent(update.state) }),
+            });
+          }
           version += 1;
           setEndingsShown(endingsShownOf(update.state));
         }
@@ -373,7 +374,44 @@ export function useEditorView(
         return;
       }
       if (message.type === 'textSaved') {
-        if (!shown.awaiting && message.version === version) {
+        if (shown.awaiting) {
+          return;
+        }
+        if (message.changes !== undefined) {
+          const expectedBase =
+            message.version === version + 1 &&
+            (message.fromGeneration ?? 0) === generation;
+          if (!expectedBase) {
+            if (
+              version <= message.version - 1 ||
+              (message.fromGeneration ?? 0) !== generation
+            ) {
+              readEdited(tab);
+            }
+            return;
+          }
+          const changes = ChangeSet.fromJSON(message.changes);
+          if (changes.length !== shown.state.doc.length) {
+            readEdited(tab);
+            return;
+          }
+          if (!changes.empty) {
+            generation = message.generation ?? generation;
+            applyingSaved = true;
+            try {
+              shown.dispatch(markedSaved(), {
+                changes,
+                annotations: isolateHistory.of('full'),
+              });
+            } finally {
+              applyingSaved = false;
+            }
+            setLineCount(shown.state.doc.lines);
+          }
+        } else if (
+          message.version === version &&
+          (message.generation ?? 0) === generation
+        ) {
           shown.dispatch(markedSaved());
         }
         return;

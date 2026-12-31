@@ -79,7 +79,11 @@ export function editing(
       return Promise.resolve(
         content === undefined
           ? undefined
-          : { folder: file.endsWith('/'), size: content.length },
+          : {
+              folder: file.endsWith('/'),
+              isFile: !file.endsWith('/'),
+              size: content.length,
+            },
       );
     },
     saveFile: async (file, bytes, overwrite) => {

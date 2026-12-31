@@ -16,6 +16,7 @@ import {
   type InputHost,
 } from '../../../../../components/editing/page/inputSession';
 import type {
+  CharacterBoundsUpdate,
   TextContext,
   TextUpdate,
 } from '../../../../../lib/page/textContext';
@@ -24,6 +25,12 @@ class FakeEditContext implements TextContext {
   text: string;
   selectionStart: number;
   selectionEnd: number;
+  readonly selectionBoundsCalls: DOMRect[] = [];
+  readonly controlBoundsCalls: DOMRect[] = [];
+  readonly characterBoundsCalls: {
+    readonly rangeStart: number;
+    readonly bounds: readonly DOMRect[];
+  }[] = [];
   private readonly events = new EventEmitter();
 
   constructor(init: {
@@ -65,11 +72,33 @@ class FakeEditContext implements TextContext {
     this.selectionEnd = end;
   }
 
-  updateControlBounds(): void {}
-  updateSelectionBounds(): void {}
-  updateCharacterBounds(): void {}
+  updateControlBounds(rect: DOMRect): void {
+    this.controlBoundsCalls.push(rect);
+  }
+  updateSelectionBounds(rect: DOMRect): void {
+    this.selectionBoundsCalls.push(rect);
+  }
+  updateCharacterBounds(rangeStart: number, bounds: DOMRect[]): void {
+    this.characterBoundsCalls.push({ rangeStart, bounds });
+  }
   characterBounds(): DOMRect[] {
     return [];
+  }
+
+  fireCharacterBoundsUpdate(rangeStart: number, rangeEnd: number): void {
+    const event: CharacterBoundsUpdate = Object.assign(
+      new Event('characterboundsupdate'),
+      { rangeStart, rangeEnd },
+    );
+    this.events.emit('characterboundsupdate', event);
+  }
+
+  fireCompositionStart(): void {
+    this.events.emit('compositionstart', new Event('compositionstart'));
+  }
+
+  fireCompositionEnd(): void {
+    this.events.emit('compositionend', new Event('compositionend'));
   }
 
   addEventListener: TextContext['addEventListener'] = (kind, listener) => {
@@ -113,13 +142,24 @@ function createSession(
     state: EditorState,
     change: Transaction | TransactionSpec,
   ) => Transaction,
+  options?: {
+    readonly cellOf?: (
+      state: EditorState,
+      at: number,
+      assoc: number,
+      window: JSDOM['window'],
+    ) => DOMRect | undefined;
+    readonly control?: (window: JSDOM['window']) => DOMRect;
+  },
 ) {
-  const dom = new JSDOM('<!doctype html><div></div>');
+  const dom = new JSDOM('<!doctype html><section><div></div></section>');
   Object.defineProperty(dom.window, 'EditContext', {
     configurable: true,
     value: FakeEditContext,
   });
+  const scroller = dom.window.document.querySelector('section');
   const element = dom.window.document.querySelector('div');
+  assert.ok(scroller);
   assert.ok(element);
   let state = initial;
   const host: InputHost = {
@@ -127,6 +167,7 @@ function createSession(
       return state;
     },
     element,
+    scroller,
     dispatch: (change) => {
       const startState = state;
       const transaction = transform
@@ -145,13 +186,22 @@ function createSession(
         geometryChanged: false,
       });
     },
-    cellOf: () => undefined,
-    control: () => new dom.window.DOMRect(0, 0, 100, 100),
+    cellOf: (at, assoc) =>
+      options?.cellOf?.(state, at, assoc, dom.window) ?? undefined,
+    control: () =>
+      options?.control?.(dom.window) ?? new dom.window.DOMRect(0, 0, 100, 100),
   };
   const session = new InputSession(host);
   const context = element.editContext;
   assert.ok(context instanceof FakeEditContext);
-  return { session, context, getState: () => state, dispatch: host.dispatch };
+  return {
+    session,
+    context,
+    scroller,
+    window: dom.window,
+    getState: () => state,
+    dispatch: host.dispatch,
+  };
 }
 
 suite('The text typed into the editor', () => {
@@ -443,6 +493,100 @@ suite('The text typed into the editor', () => {
       assert.strictEqual(truncated.getState().selection.main.head, 7);
     } finally {
       truncated.session.destroy();
+    }
+  });
+
+  test('clamps characterboundsupdate offsets to doc.length during a drifted composition after external truncation', () => {
+    const lookedUp: number[] = [];
+    const { session, context, getState, dispatch } = createSession(
+      EditorState.create({
+        doc: '0123456789',
+        selection: EditorSelection.single(5),
+      }),
+      undefined,
+      {
+        cellOf: (state, at, _assoc, win) => {
+          lookedUp.push(at);
+          state.doc.lineAt(at);
+          return new win.DOMRect(at * 8, 0, 8, 16);
+        },
+      },
+    );
+    try {
+      context.fireCompositionStart();
+      context.fireTextUpdate(5, 5, 'n', 6, 6);
+      dispatch({ changes: { from: 7, to: 11, insert: '' } });
+      assert.strictEqual(getState().doc.length, 7);
+      lookedUp.length = 0;
+      context.characterBoundsCalls.length = 0;
+      assert.doesNotThrow(() => {
+        context.fireCharacterBoundsUpdate(5, 11);
+      });
+      assert.deepStrictEqual(lookedUp, [5, 6]);
+      assert.strictEqual(context.characterBoundsCalls.length, 1);
+      assert.strictEqual(context.characterBoundsCalls[0]?.bounds.length, 2);
+    } finally {
+      session.destroy();
+    }
+  });
+
+  test('refreshes EditContext bounds on scrollend while idle and on compositionstart, and stops listening after destroy', () => {
+    let top = 10;
+    const { session, context, scroller, window } = createSession(
+      EditorState.create({
+        doc: 'hello',
+        selection: EditorSelection.single(2),
+      }),
+      undefined,
+      {
+        cellOf: (_state, at, _assoc, win) =>
+          new win.DOMRect(at * 8, top, 8, 16),
+        control: (win) => new win.DOMRect(0, top, 100, 100),
+      },
+    );
+    try {
+      assert.strictEqual(context.selectionBoundsCalls.at(-1)?.y, 10);
+      top = 42;
+      scroller.dispatchEvent(new window.Event('scroll'));
+      assert.strictEqual(context.selectionBoundsCalls.at(-1)?.y, 10);
+      scroller.dispatchEvent(new window.Event('scrollend'));
+      assert.strictEqual(context.selectionBoundsCalls.at(-1)?.y, 42);
+      assert.strictEqual(context.controlBoundsCalls.at(-1)?.y, 42);
+
+      top = 75;
+      context.fireCompositionStart();
+      assert.strictEqual(context.selectionBoundsCalls.at(-1)?.y, 75);
+      assert.strictEqual(context.controlBoundsCalls.at(-1)?.y, 75);
+    } finally {
+      session.destroy();
+    }
+    const afterDestroy = context.selectionBoundsCalls.length;
+    top = 99;
+    scroller.dispatchEvent(new window.Event('scrollend'));
+    assert.strictEqual(context.selectionBoundsCalls.length, afterDestroy);
+  });
+
+  test('preserves secondary cursors on a no-op textupdate that moves the main selection', () => {
+    const initial = EditorState.create({
+      doc: 'alpha beta gamma',
+      selection: EditorSelection.create(
+        [EditorSelection.cursor(2), EditorSelection.cursor(11)],
+        0,
+      ),
+      extensions: [EditorState.allowMultipleSelections.of(true)],
+    });
+    const { session, context, getState } = createSession(initial);
+    try {
+      context.fireTextUpdate(0, 5, 'alpha', 4, 4);
+      assert.deepStrictEqual(
+        getState().selection.ranges.map((range) => [range.anchor, range.head]),
+        [
+          [4, 4],
+          [11, 11],
+        ],
+      );
+    } finally {
+      session.destroy();
     }
   });
 });

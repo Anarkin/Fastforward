@@ -91,25 +91,43 @@ export function isGone(opened: Opened, read: Read): boolean {
   );
 }
 
-export function markGone(opened: Opened): void {
+export function markGone(opened: Opened, outside = false): void {
   const { stamp, size } = opened.read;
   opened.gone = { stamp, ...(size !== undefined && { size }) };
   opened.read = { ...opened.read, made: true, size: 0, stamp: undefined };
-  opened.outside = false;
+  opened.outside = outside;
 }
 
 export function markBack(opened: Opened, gone: Pick<Read, 'stamp' | 'size'>) {
   opened.gone = undefined;
+  opened.outside = false;
   opened.untold = false;
+  opened.savingOver = undefined;
   opened.read = { ...opened.read, ...gone, made: false };
+}
+
+export function markReloaded(
+  opened: Opened,
+  read: Read,
+  chosen: TextEncoding | undefined,
+): void {
+  opened.gone = undefined;
+  opened.read = read;
+  opened.chosen = chosen;
+  opened.outside = false;
+  opened.untold = false;
+  opened.kept = undefined;
+  opened.savingOver = undefined;
+  opened.changed = false;
 }
 
 export function markOther(opened: Opened): boolean {
   if (opened.gone === undefined) {
     return false;
   }
+  const { stamp } = opened.gone;
   opened.gone = undefined;
-  opened.read = { ...opened.read, made: false };
+  opened.read = { ...opened.read, stamp, made: false };
   return true;
 }
 

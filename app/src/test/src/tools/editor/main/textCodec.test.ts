@@ -373,4 +373,36 @@ suite('Text of the editor in bytes', () => {
       { at: 1, character: '\uD800' },
     ]);
   });
+
+  test('stops collecting unencodable characters at 20 for both single-byte and UTF-8 lone-surrogate inputs', () => {
+    const read = decodedText(bytesOf('a\n'), 'windows-1252');
+    const manyLines = 'а\n'.repeat(50_000);
+    const singleByte = encodedText({
+      ...read,
+      text: manyLines,
+      ending: 'lf',
+    });
+    assert.ok('unencodable' in singleByte);
+    assert.strictEqual(singleByte.unencodable.length, 20);
+    assert.deepStrictEqual(singleByte.unencodable.slice(0, 3), [
+      { at: 0, character: 'а' },
+      { at: 2, character: 'а' },
+      { at: 4, character: 'а' },
+    ]);
+
+    const utf8Read = decodedText(bytesOf('a\n'), 'utf-8');
+    const manySurrogates = '\uD800\n'.repeat(50_000);
+    const utf8 = encodedText({
+      ...utf8Read,
+      text: manySurrogates,
+      ending: 'lf',
+    });
+    assert.ok('unencodable' in utf8);
+    assert.strictEqual(utf8.unencodable.length, 20);
+    assert.deepStrictEqual(utf8.unencodable.slice(0, 3), [
+      { at: 0, character: '\uD800' },
+      { at: 2, character: '\uD800' },
+      { at: 4, character: '\uD800' },
+    ]);
+  });
 });

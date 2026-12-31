@@ -266,6 +266,8 @@ type PieceEncoder = (
   unencodable: Unencodable[],
 ) => readonly number[] | Uint8Array;
 
+const maxUnencodable = 20;
+
 const utf8Encoder = new TextEncoder();
 
 const loneSurrogate =
@@ -276,12 +278,18 @@ function encodeUtf8(
   at: number,
   unencodable: Unencodable[],
 ): Uint8Array {
+  if (unencodable.length >= maxUnencodable) {
+    return new Uint8Array(0);
+  }
   if (!piece.isWellFormed()) {
     for (const found of piece.matchAll(loneSurrogate)) {
       unencodable.push({ at: at + found.index, character: found[0] });
+      if (unencodable.length >= maxUnencodable) {
+        return new Uint8Array(0);
+      }
     }
   }
-  return utf8Encoder.encode(piece);
+  return unencodable.length > 0 ? new Uint8Array(0) : utf8Encoder.encode(piece);
 }
 
 function utf16Encoder(littleEndian: boolean): PieceEncoder {
@@ -299,19 +307,28 @@ function utf16Encoder(littleEndian: boolean): PieceEncoder {
 function singleByteEncoder(encoding: TextEncoding): PieceEncoder {
   const table = bytesOfCharacters(encoding);
   return (piece, at, unencodable) => {
-    const bytes = new Uint8Array(piece.length);
+    if (unencodable.length >= maxUnencodable) {
+      return new Uint8Array(0);
+    }
+    const bytes =
+      unencodable.length === 0 ? new Uint8Array(piece.length) : undefined;
     let length = 0;
     let offset = 0;
     for (const character of piece) {
       const byte = table.get(character);
       if (byte === undefined) {
         unencodable.push({ at: at + offset, character });
-      } else {
+        if (unencodable.length >= maxUnencodable) {
+          return new Uint8Array(0);
+        }
+      } else if (bytes !== undefined && unencodable.length === 0) {
         bytes[length++] = byte;
       }
       offset += character.length;
     }
-    return bytes.subarray(0, length);
+    return bytes !== undefined && unencodable.length === 0
+      ? bytes.subarray(0, length)
+      : new Uint8Array(0);
   };
 }
 
@@ -324,8 +341,6 @@ function pieceEncoder(encoding: TextEncoding): PieceEncoder {
   }
   return singleByteEncoder(encoding);
 }
-
-const maxUnencodable = 20;
 
 export function encodedText({
   text,
@@ -356,16 +371,23 @@ export function encodedText({
   }
   let from = 0;
   const flush = (to: number) => {
-    if (to > from) {
+    if (to > from && unencodable.length < maxUnencodable) {
       chunks.push(encode(text.slice(from, to), from, unencodable));
     }
   };
-  for (let at = 0; at < text.length; at++) {
+  for (
+    let at = 0;
+    at < text.length && unencodable.length < maxUnencodable;
+    at++
+  ) {
     const isBreak = text.charCodeAt(at) === 0x0a;
     if (!isBreak && !special.has(at)) {
       continue;
     }
     flush(at);
+    if (unencodable.length >= maxUnencodable) {
+      break;
+    }
     const bytes = kept.get(at);
     chunks.push(
       bytes ?? encode(endingTexts[strays.get(at) ?? ending], at, unencodable),
@@ -374,7 +396,7 @@ export function encodedText({
   }
   flush(text.length);
   if (unencodable.length > 0) {
-    return { unencodable: unencodable.slice(0, maxUnencodable) };
+    return { unencodable };
   }
   const size = chunks.reduce((total, chunk) => total + chunk.length, 0);
   const bytes = new Uint8Array(size);
