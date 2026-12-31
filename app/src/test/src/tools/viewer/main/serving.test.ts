@@ -321,4 +321,50 @@ suite('Viewer tool serving the files of a tab', () => {
       Reflect.set(fs.promises, 'open', realOpen);
     }
   });
+
+  test('blocks versioned Markdown image requests crossing into a nested Git repository or directory symlink outside repoRoot', async () => {
+    const repo = path.join(opened, 'repo');
+    const nested = path.join(repo, 'nested');
+    const outside = path.join(opened, 'outside');
+    fs.mkdirSync(path.join(repo, '.git'), { recursive: true });
+    fs.mkdirSync(path.join(nested, '.git'), { recursive: true });
+    fs.mkdirSync(path.join(outside, '.git'), { recursive: true });
+    const readme = path.join(repo, 'readme.md');
+    const nestedImg = path.join(nested, 'secret.png');
+    const histReadme = path.join(opened, 'hist-readme.md');
+    const secretCopy = path.join(opened, 'secret-copy.png');
+    const hash = 'b'.repeat(40);
+    fs.writeFileSync(readme, '![](nested/secret.png)\n');
+    fs.writeFileSync(histReadme, '![](nested/secret.png)\n');
+    fs.writeFileSync(secretCopy, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x55]));
+    const { tool, page, tabs, versions } = viewer();
+    versions.set(`${hash} ${readme}`, histReadme);
+    versions.set(`${hash} ${nestedImg}`, secretCopy);
+    const tab = {
+      id: '9',
+      tool: 'viewer' as const,
+      root: readme,
+      version: { rev: hash, file: readme },
+    };
+    tabs.push(tab);
+    await tool.show(page, tab);
+
+    const nestedServed = await tool.file(
+      new URL(`app://app${viewedFileUrl('9', nestedImg)}`),
+      null,
+    );
+    assert.strictEqual(nestedServed.status, 404);
+
+    if (process.platform !== 'win32') {
+      const linkDir = path.join(repo, 'ext');
+      fs.symlinkSync(outside, linkDir);
+      const linkedImg = path.join(linkDir, 'secret.png');
+      versions.set(`${hash} ${linkedImg}`, secretCopy);
+      const linkedServed = await tool.file(
+        new URL(`app://app${viewedFileUrl('9', linkedImg)}`),
+        null,
+      );
+      assert.strictEqual(linkedServed.status, 404);
+    }
+  });
 });

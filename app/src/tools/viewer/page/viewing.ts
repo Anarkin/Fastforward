@@ -17,7 +17,13 @@ export interface Viewing {
 }
 
 export type ToViewer = ViewerToWebviewOf<
-  'rows' | 'text' | 'bytes' | 'found' | 'pdfPlace' | 'lineStarts'
+  | 'rows'
+  | 'text'
+  | 'bytes'
+  | 'found'
+  | 'foundMarkdown'
+  | 'pdfPlace'
+  | 'lineStarts'
 >;
 
 export type ViewerRequest = Extract<
@@ -28,7 +34,7 @@ export type ViewerRequest = Extract<
 >;
 
 const streams: ReadonlySet<ViewerToWebview['type']> = new Set<ToViewer['type']>(
-  ['rows', 'text', 'bytes', 'found', 'pdfPlace', 'lineStarts'],
+  ['rows', 'text', 'bytes', 'found', 'foundMarkdown', 'pdfPlace', 'lineStarts'],
 );
 
 export function isViewerStream(message: ViewerToWebview): message is ToViewer {

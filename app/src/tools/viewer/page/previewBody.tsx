@@ -118,6 +118,7 @@ export function PreviewBody({
   const zoom = useTabZoom(tab);
   const { keptViewer, keepViewer, keepImageZoom, keepImageDimensions } =
     useViewerActions();
+  const allAsked = useViewer((state) => state.allAsked);
   const imageScale = useViewer(
     (state) => state.tabs.get(tab)?.imageZoom?.scale,
   );
@@ -281,6 +282,7 @@ export function PreviewBody({
           onPlace={pdf.onPlace}
           onFound={pdf.onFound}
           onShown={pdf.onShown}
+          allAsked={allAsked}
         />
       </div>
     );

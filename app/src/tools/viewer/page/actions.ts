@@ -1,6 +1,9 @@
 import type { PdfPlace } from '../shared/pdf';
-import { maxFindLength } from '../shared/protocol';
-import type { ViewerToHost } from '../shared/protocol';
+import {
+  maxFindLength,
+  withinMarkdownFindBudget,
+  type ViewerToHost,
+} from '../shared/protocol';
 import type { ViewerActions } from './state';
 import type { ToViewer } from './viewing';
 
@@ -13,6 +16,7 @@ type StreamActions = Pick<
   | 'request'
   | 'listenViewer'
   | 'findText'
+  | 'findMarkdown'
   | 'readWholeText'
   | 'readPdfPlace'
   | 'keepPdfPlace'
@@ -100,6 +104,28 @@ export function viewerActions(sent: (message: ViewerToHost) => void): {
           }
         });
         post({ type: 'findText', tab, encoding, query, options, request });
+        return () => {
+          stop();
+          post({ type: 'stopFind', tab, request });
+        };
+      },
+      findMarkdown: (tab, texts, query, options, onFound) => {
+        if (query.length > maxFindLength || !withinMarkdownFindBudget(texts)) {
+          onFound([]);
+          return () => undefined;
+        }
+        const request = ++viewerRequests;
+        const stop = listenViewer((message) => {
+          if (
+            message.type === 'foundMarkdown' &&
+            message.tab === tab &&
+            message.request === request
+          ) {
+            stop();
+            onFound(message.ranges);
+          }
+        });
+        post({ type: 'findMarkdown', tab, texts, query, options, request });
         return () => {
           stop();
           post({ type: 'stopFind', tab, request });

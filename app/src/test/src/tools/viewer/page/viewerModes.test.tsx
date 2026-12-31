@@ -141,4 +141,40 @@ suite('The buttons a file viewed is viewed as', () => {
         toolbar(new Set([...always, viewPreview, strings.viewer.realSize])),
       );
     }));
+
+  test('hides ViewerFindBar in visual preview mode and stops text-mode findText scans while previewing', () =>
+    inViewerTool(ViewerTool, async (tool) => {
+      await viewed(tool, 'C:\\work\\cat.png');
+      await tool.press('2');
+      await tool.press('f', { ctrlKey: true });
+      const input =
+        tool.document.querySelector<HTMLInputElement>('.search-box-input');
+      assert.ok(input !== null);
+      await tool.focus(input);
+      await tool.type('png');
+      await tool.send({
+        type: 'viewing',
+        tab: 'V',
+        size: notes.size,
+        version: '2',
+      });
+      assert.ok(tool.posted.some((message) => message.type === 'findText'));
+
+      await tool.click(modeButtons(tool)[2]);
+      assert.strictEqual(
+        tool.document.querySelector('.search-box-input') !== null,
+        false,
+      );
+      tool.posted.length = 0;
+      await tool.send({
+        type: 'viewing',
+        tab: 'V',
+        size: notes.size,
+        version: '3',
+      });
+      assert.strictEqual(
+        tool.posted.some((message) => message.type === 'findText'),
+        false,
+      );
+    }));
 });

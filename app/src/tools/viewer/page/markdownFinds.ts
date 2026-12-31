@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   noSearch,
   type Search,
   type SearchOptions,
 } from '../../../lib/shared/searchOptions';
-import { stepMatch } from '../../../lib/shared/textMatches';
+import { stepMatch, type FindRange } from '../../../lib/shared/textMatches';
 import { useViewer, useViewerActions } from './store';
 import type { ViewerSearch } from './find';
 
@@ -14,13 +14,19 @@ export interface MarkdownFindControls {
   readonly current: number;
   readonly jump: number;
   readonly onFound: (count: number) => void;
+  readonly findPattern?: (
+    texts: readonly string[],
+    query: string,
+    options: SearchOptions,
+    onFound: (ranges: readonly (readonly FindRange[])[]) => void,
+  ) => () => void;
 }
 
 export function useMarkdownFind(tab: string | undefined): {
   readonly controls: MarkdownFindControls;
   readonly find: ViewerSearch;
 } {
-  const { keepViewer } = useViewerActions();
+  const { keepViewer, findMarkdown } = useViewerActions();
   const kept = useViewer((state) =>
     tab === undefined ? undefined : state.tabs.get(tab)?.tabView?.markdownFind,
   );
@@ -38,6 +44,18 @@ export function useMarkdownFind(tab: string | undefined): {
     setCount(undefined);
     setJump((made) => made + 1);
   };
+  const findPattern = useCallback(
+    (
+      texts: readonly string[],
+      pattern: string,
+      patternOptions: SearchOptions,
+      onFound: (ranges: readonly (readonly FindRange[])[]) => void,
+    ) =>
+      tab === undefined
+        ? () => undefined
+        : findMarkdown(tab, texts, pattern, patternOptions, onFound),
+    [tab, findMarkdown],
+  );
   const matches = count ?? 0;
   return {
     controls: {
@@ -51,6 +69,7 @@ export function useMarkdownFind(tab: string | undefined): {
           keep({ query, options }, 0);
         }
       },
+      findPattern,
     },
     find: {
       query,

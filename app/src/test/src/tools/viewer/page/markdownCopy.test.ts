@@ -99,4 +99,29 @@ suite('Copying a Markdown preview', () => {
     assert.strictEqual(selection.toString(), shownBefore);
     assert.strictEqual(root.querySelector('span')?.textContent, '¤');
   });
+
+  test('preserves a selection ending on a sign after a code block when copying mixed Markdown prose and code', () => {
+    const root = window.document.createElement('div');
+    root.setAttribute('data-signed', '');
+    root.innerHTML =
+      '<p>Before.</p><pre><code data-block="one"></code></pre><p>Bell <span data-real="&#7;">¤</span></p>';
+    window.document.body.replaceChildren(root);
+    const selection = window.getSelection();
+    assert.ok(selection);
+    const firstText = root.firstElementChild?.firstChild;
+    const signText = root.querySelector('span')?.firstChild;
+    assert.ok(firstText && signText);
+    selected(selection, firstText, 0, signText, 1);
+
+    assert.strictEqual(
+      copiedMarkdown(
+        selection,
+        root.querySelectorAll('pre > code'),
+        () => 'ding();\n',
+      ),
+      `Before.\n\nding();\n\nBell ${String.fromCharCode(7)}`,
+    );
+    assert.strictEqual(selection.getRangeAt(0).endContainer, signText);
+    assert.strictEqual(selection.getRangeAt(0).endOffset, 1);
+  });
 });

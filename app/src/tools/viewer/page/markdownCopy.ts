@@ -26,6 +26,7 @@ export function copiedMarkdown(
     return undefined;
   }
   const whole = selection.getRangeAt(0);
+  const { startContainer, startOffset, endContainer, endOffset } = whole;
   const drawn = [...codes].flatMap((code) => {
     const text = textOf(code);
     const block = code.parentElement ?? code;
@@ -37,15 +38,15 @@ export function copiedMarkdown(
   if (
     drawn.length === 0 ||
     (only !== undefined &&
-      only.block.contains(whole.startContainer) &&
-      only.block.contains(whole.endContainer))
+      only.block.contains(startContainer) &&
+      only.block.contains(endContainer))
   ) {
     return undefined;
   }
   const parts: string[] = [];
   let from: (range: Range) => void = (range) =>
-    range.setStart(whole.startContainer, whole.startOffset);
-  let startsInside = (block: Element) => block.contains(whole.startContainer);
+    range.setStart(startContainer, startOffset);
+  let startsInside = (block: Element) => block.contains(startContainer);
   for (const { block, text } of drawn) {
     if (!startsInside(block)) {
       parts.push(
@@ -59,13 +60,15 @@ export function copiedMarkdown(
     startsInside = () => false;
   }
   const last = drawn.at(-1)?.block;
-  if (last !== undefined && !last.contains(whole.endContainer)) {
+  if (last !== undefined && !last.contains(endContainer)) {
     parts.push(
       textBetween(selection, whole, from, (range) =>
-        range.setEnd(whole.endContainer, whole.endOffset),
+        range.setEnd(endContainer, endOffset),
       ),
     );
   }
+  whole.setStart(startContainer, startOffset);
+  whole.setEnd(endContainer, endOffset);
   selection.removeAllRanges();
   selection.addRange(whole);
   return parts.filter((part) => part !== '').join(blockGap);

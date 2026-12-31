@@ -10,6 +10,9 @@ import {
   MarkdownPane,
   type MarkdownLinks,
 } from '../../../../../tools/viewer/page/markdownView';
+import type { MarkdownFindControls } from '../../../../../tools/viewer/page/markdownFinds';
+import { plainSearch } from '../../../../../lib/shared/searchOptions';
+import type { FindRange } from '../../../../../lib/shared/textMatches';
 import type { DocumentLink } from '../../../../../tools/viewer/page/documentLinks';
 import { waitFor } from '../../../../helpers/fixtures';
 
@@ -21,7 +24,11 @@ const images = {
 async function previewing(
   check: (page: {
     readonly preview: Element;
-    readonly show: (text: string, links?: MarkdownLinks) => Promise<void>;
+    readonly show: (
+      text: string,
+      links?: MarkdownLinks,
+      find?: MarkdownFindControls,
+    ) => Promise<void>;
     readonly turnDark: () => Promise<void>;
     readonly changeRatio: (ratio: number) => Promise<void>;
     readonly resolutionListeners: () => number;
@@ -51,6 +58,8 @@ async function previewing(
   });
   Reflect.set(dom.window, 'matchMedia', matchMedia);
   Reflect.set(dom.window, 'devicePixelRatio', 1);
+  dom.window.Range.prototype.getBoundingClientRect = () =>
+    new dom.window.DOMRect(0, 0, 10, 10);
   const globals = {
     window: dom.window,
     document: dom.window.document,
@@ -81,11 +90,16 @@ async function previewing(
     const shell = createShellStore(() => undefined);
     await check({
       preview: main,
-      show: async (text, links) => {
+      show: async (text, links, find) => {
         await act(async () => {
           root.render(
             <ShellStore value={shell}>
-              <MarkdownPane text={text} images={images} links={links} />
+              <MarkdownPane
+                text={text}
+                images={images}
+                links={links}
+                find={find}
+              />
             </ShellStore>,
           );
         });
@@ -255,5 +269,154 @@ suite('Markdown preview', () => {
       relookedSpy.mockRestore();
       vi.unstubAllGlobals();
     }
+  });
+
+  test('delegates Markdown regex searches to findPattern asynchronously and cancels stale replies', async () => {
+    await previewing(async ({ show }) => {
+      const counts: number[] = [];
+      const calls: {
+        readonly texts: readonly string[];
+        readonly query: string;
+        readonly reply: (ranges: readonly (readonly FindRange[])[]) => void;
+        cancelled: boolean;
+      }[] = [];
+      const findPattern: NonNullable<MarkdownFindControls['findPattern']> = (
+        texts,
+        query,
+        _options,
+        onFound,
+      ) => {
+        const entry = {
+          texts,
+          query,
+          reply: onFound,
+          cancelled: false,
+        };
+        calls.push(entry);
+        return () => {
+          entry.cancelled = true;
+        };
+      };
+
+      await show('alpha beta\n\ngamma 123', undefined, {
+        query: '(a+)+$',
+        options: { ...plainSearch, regex: true },
+        current: 0,
+        jump: 0,
+        onFound: (count) => counts.push(count),
+        findPattern,
+      });
+      assert.strictEqual(calls.length, 1);
+      assert.strictEqual(calls[0]?.texts.includes('alpha beta'), true);
+      assert.strictEqual(calls[0]?.texts.includes('gamma 123'), true);
+      assert.strictEqual(counts.length, 0);
+
+      await show('alpha beta\n\ngamma 123', undefined, {
+        query: '\\d+',
+        options: { ...plainSearch, regex: true },
+        current: 0,
+        jump: 1,
+        onFound: (count) => {
+          counts.push(count);
+        },
+        findPattern,
+      });
+      assert.strictEqual(calls.length, 2);
+      assert.strictEqual(calls[0]?.cancelled, true);
+
+      const gammaIndex = calls[1]?.texts.indexOf('gamma 123') ?? -1;
+      assert.ok(gammaIndex >= 0);
+      await act(async () => {
+        calls[0]?.reply(calls[0].texts.map(() => [{ start: 0, end: 1 }]));
+      });
+      assert.strictEqual(counts.length, 0);
+
+      await act(async () => {
+        calls[1]?.reply(
+          calls[1].texts.map((_, index) =>
+            index === gammaIndex ? [{ start: 6, end: 9 }] : [],
+          ),
+        );
+      });
+      assert.deepStrictEqual(counts, [1]);
+    });
+  });
+
+  test('reveals async Markdown regex matches only when jump changed and never on theme or restored renders', async () => {
+    await previewing(async ({ preview, show, turnDark }) => {
+      preview.classList.add('viewer-body');
+      const calls: {
+        readonly texts: readonly string[];
+        readonly reply: (ranges: readonly (readonly FindRange[])[]) => void;
+      }[] = [];
+      const findPattern: NonNullable<MarkdownFindControls['findPattern']> = (
+        texts,
+        _query,
+        _options,
+        onFound,
+      ) => {
+        calls.push({ texts, reply: onFound });
+        return () => undefined;
+      };
+      const md = '<details><summary>fold</summary>\n\ngamma 123\n\n</details>';
+      const replyMatch = (call: (typeof calls)[number]) => {
+        const idx = call.texts.findIndex((text) => text.includes('gamma 123'));
+        assert.ok(idx >= 0);
+        call.reply(
+          call.texts.map((_, i) => (i === idx ? [{ start: 6, end: 9 }] : [])),
+        );
+      };
+
+      await show(md, undefined, {
+        query: '\\d+',
+        options: { ...plainSearch, regex: true },
+        current: 0,
+        jump: 0,
+        onFound: () => undefined,
+        findPattern,
+      });
+      await act(async () => {
+        const first = calls.at(-1);
+        assert.ok(first !== undefined);
+        replyMatch(first);
+      });
+      const details = preview.querySelector('details');
+      assert.ok(details !== null);
+      assert.strictEqual(details.hasAttribute('open'), false);
+
+      await show(md, undefined, {
+        query: '\\d+',
+        options: { ...plainSearch, regex: true },
+        current: 0,
+        jump: 1,
+        onFound: () => undefined,
+        findPattern,
+      });
+      await show(md, undefined, {
+        query: '123',
+        options: { ...plainSearch, regex: true },
+        current: 0,
+        jump: 2,
+        onFound: () => undefined,
+        findPattern,
+      });
+      await act(async () => {
+        const jumpedCall = calls.at(-1);
+        assert.ok(jumpedCall !== undefined);
+        replyMatch(jumpedCall);
+      });
+      assert.strictEqual(details.hasAttribute('open'), true);
+
+      details.removeAttribute('open');
+      await turnDark();
+      await act(async () => {
+        const themedCall = calls.at(-1);
+        assert.ok(themedCall !== undefined);
+        replyMatch(themedCall);
+      });
+      const themedDetails = preview.querySelector('details');
+      assert.ok(themedDetails !== null);
+      assert.strictEqual(themedDetails.hasAttribute('open'), false);
+    });
   });
 });

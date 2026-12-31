@@ -69,7 +69,7 @@ export function ByteBody({
   const listen = useCallback(
     (handler: (message: PagedStream) => void) =>
       listenViewer((message) => {
-        if (message.type !== 'pdfPlace') {
+        if (message.type !== 'pdfPlace' && message.type !== 'foundMarkdown') {
           handler(message);
         }
       }),

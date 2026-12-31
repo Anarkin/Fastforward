@@ -63,6 +63,8 @@ export class ViewerMessages {
         return viewers.readBytes(page, message);
       case 'findText':
         return find.findText(page, message);
+      case 'findMarkdown':
+        return find.findMarkdown(page, message);
       case 'stopFind':
         find.stopFind(page, message);
         return Promise.resolve();

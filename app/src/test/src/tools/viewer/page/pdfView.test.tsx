@@ -86,7 +86,11 @@ async function paned(
       size: number,
       query?: string,
       file?: string,
-      options?: { readonly tab?: string; readonly version?: string },
+      options?: {
+        readonly tab?: string;
+        readonly version?: string;
+        readonly allAsked?: number;
+      },
     ) => void;
     readonly leave: () => void;
   }) => Promise<void>,
@@ -156,6 +160,9 @@ async function paned(
               }
               onFound={(found) => founds.push(found)}
               onShown={(pdf) => shownEvents.push(pdf)}
+              {...(options.allAsked !== undefined && {
+                allAsked: options.allAsked,
+              })}
             />,
           );
         }),
@@ -353,6 +360,22 @@ suite('PDF pane', () => {
       assert.deepStrictEqual(places, [
         { tab: 'tab-a', version: 'v1', fingerprint: 'fp-v1', place },
       ]);
+    });
+  });
+
+  test('selects all children inside the PDF scroll container when allAsked increments', async () => {
+    await paned(async ({ main, show }) => {
+      show(10, '', 'book.pdf', { allAsked: 0 });
+      const scroller = main.querySelector('.pdf-scroll');
+      assert.ok(scroller !== null);
+      const doc = scroller.ownerDocument;
+      const page = doc.createElement('span');
+      page.textContent = 'PDF content';
+      scroller.querySelector('.pdfViewer')?.append(page);
+
+      show(10, '', 'book.pdf', { allAsked: 1 });
+      const selection = doc.getSelection();
+      assert.strictEqual(selection?.toString(), 'PDF content');
     });
   });
 });

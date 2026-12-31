@@ -8,6 +8,8 @@ import { viewer, forged } from './viewerFixtures';
 import { removeFolder, tempFolder } from '../../../../helpers/tempFolders';
 import { inThread } from '../../../../../lib/main/patternSearch';
 import { strings } from '../../../../../lib/shared/strings';
+import { viewerActions } from '../../../../../tools/viewer/page/actions';
+import { maxMarkdownFindBytes } from '../../../../../tools/viewer/shared/protocol';
 
 suite('Viewer tool finding in a file viewed', () => {
   let opened: string;
@@ -188,5 +190,103 @@ suite('Viewer tool finding in a file viewed', () => {
     const told = page.of('viewing').at(-1);
     assert.strictEqual(told?.size, undefined);
     assert.match(plainOf(told?.error ?? ''), /gone\.txt/);
+  });
+
+  test('runs Markdown regex searches through PatternSearch and reports slow regexes without hanging', async () => {
+    const doc = path.join(opened, 'doc.md');
+    fs.writeFileSync(doc, 'hello world\n');
+    const { tool, page, send, notices } = viewer({
+      patterns: { ...inThread, ranges: () => Promise.resolve('slow') },
+    });
+    await tool.show(page, { id: '3', tool: 'viewer', root: doc });
+
+    await send({
+      type: 'findMarkdown',
+      tab: '3',
+      texts: ['hello world'],
+      query: '(a+)+$',
+      options: { caseSensitive: false, wholeWord: false, regex: true },
+      request: 9,
+    });
+
+    assert.deepStrictEqual(page.of('foundMarkdown').at(-1), {
+      type: 'foundMarkdown',
+      tab: '3',
+      request: 9,
+      ranges: [],
+      slow: true,
+    });
+    assert.deepStrictEqual(notices, [
+      { level: 'error', message: strings.find.tooSlow },
+    ]);
+
+    const fast = viewer();
+    await fast.tool.show(fast.page, { id: '4', tool: 'viewer', root: doc });
+    await fast.send({
+      type: 'findMarkdown',
+      tab: '4',
+      texts: ['hello world', 'foo 123'],
+      query: '\\d+',
+      options: { caseSensitive: false, wholeWord: false, regex: true },
+      request: 10,
+    });
+    assert.deepStrictEqual(fast.page.of('foundMarkdown').at(-1), {
+      type: 'foundMarkdown',
+      tab: '4',
+      request: 10,
+      ranges: [[], [{ start: 4, end: 7 }]],
+    });
+
+    const manyParts = Array.from({ length: 100_005 }, (_, index) =>
+      index === 100_004 ? 'needle' : '',
+    );
+    await fast.send({
+      type: 'findMarkdown',
+      tab: '4',
+      texts: manyParts,
+      query: 'needle',
+      options: { caseSensitive: false, wholeWord: false, regex: true },
+      request: 11,
+    });
+    assert.deepStrictEqual(
+      fast.page.of('foundMarkdown').at(-1)?.ranges[100_004],
+      [{ start: 0, end: 6 }],
+    );
+
+    const crashed = viewer({
+      patterns: { ...inThread, ranges: () => Promise.resolve('stopped') },
+    });
+    await crashed.tool.show(crashed.page, {
+      id: '5',
+      tool: 'viewer',
+      root: doc,
+    });
+    await crashed.send({
+      type: 'findMarkdown',
+      tab: '5',
+      texts: ['hello world'],
+      query: 'hello',
+      options: { caseSensitive: false, wholeWord: false, regex: true },
+      request: 12,
+    });
+    assert.deepStrictEqual(crashed.page.of('foundMarkdown').at(-1), {
+      type: 'foundMarkdown',
+      tab: '5',
+      request: 12,
+      ranges: [],
+    });
+
+    const posted: unknown[] = [];
+    const { actions } = viewerActions((message) => posted.push(message));
+    const overBudget: unknown[] = [];
+    actions.findMarkdown(
+      '4',
+      ['x'.repeat(maxMarkdownFindBytes + 1)],
+      'x',
+      { caseSensitive: false, wholeWord: false, regex: true },
+      (ranges) => overBudget.push(ranges),
+    );
+    assert.deepStrictEqual(posted, []);
+    assert.deepStrictEqual(overBudget, [[]]);
   });
 });

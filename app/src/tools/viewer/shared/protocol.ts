@@ -1,10 +1,15 @@
 import type { FileTabSize } from '../../../lib/shared/tabSize';
 import type { ListedVersions } from '../../../components/versions/shared/versions';
-import type { Search } from '../../../lib/shared/searchOptions';
+import {
+  strictSearchOptionsSchema,
+  type Search,
+} from '../../../lib/shared/searchOptions';
+import type { FindRange } from '../../../lib/shared/textMatches';
 import type { TextEncoding } from '../../../components/encodings/shared/textEncodings';
 import {
   decoderSchema,
   filtered,
+  list,
   optional,
   tagged,
   text,
@@ -52,11 +57,44 @@ export const viewVersion = 1;
 const pdfFingerprintSchema = filtered(text(), isPdfFingerprint);
 const pdfPlaceSchema = decoderSchema({ decode: pdfPlaceOf });
 
+const maxMarkdownFindParts = maxPreviewBytes + 1;
+
+export const maxMarkdownFindBytes = maxPreviewBytes * 4;
+
+export function withinMarkdownFindBudget(texts: readonly string[]): boolean {
+  if (texts.length > maxMarkdownFindParts) {
+    return false;
+  }
+  let total = 0;
+  for (const part of texts) {
+    total += part.length;
+    if (total > maxMarkdownFindBytes) {
+      return false;
+    }
+  }
+  return true;
+}
+
+const markdownTextsSchema = filtered(
+  list(text({ max: maxMarkdownFindBytes }), {
+    max: maxMarkdownFindParts,
+    whole: true,
+  }),
+  withinMarkdownFindBudget,
+);
+
 export const viewerToHostDecoder = tagged(
   'type',
   typed('compareVersions', { tab: text() }),
   typed('refresh', { tab: text() }),
   ...pagedToHostTypes,
+  typed('findMarkdown', {
+    tab: text(),
+    request: pagedRequestIdSchema,
+    texts: markdownTextsSchema,
+    query: text({ max: maxFindLength }),
+    options: strictSearchOptionsSchema,
+  }),
   typed('readPdfPlace', {
     tab: text(),
     fingerprint: pdfFingerprintSchema,
@@ -101,6 +139,13 @@ export type ViewerToWebview =
       readonly tabSize?: FileTabSize;
     }
   | PagedToWebview
+  | {
+      readonly type: 'foundMarkdown';
+      readonly tab: string;
+      readonly request: number;
+      readonly ranges: readonly (readonly FindRange[])[];
+      readonly slow?: boolean;
+    }
   | {
       readonly type: 'pdfPlace';
       readonly tab: string;

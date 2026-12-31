@@ -149,7 +149,7 @@ export function Viewer() {
   };
   const finder = useViewerFind(
     tab,
-    viewing,
+    mode === 'preview' ? undefined : viewing,
     mode === 'hex' || shown === 'bytes' ? 'windows-1252' : shown,
   );
   const pdf = usePdfPreview(tab);
@@ -182,7 +182,7 @@ export function Viewer() {
       setFocusAsks((count) => count + 1);
       return;
     }
-    if (stepIfOpen && finding && searched.query !== '') {
+    if (stepIfOpen && finding && !showsVisual && searched.query !== '') {
       searched.step(1);
       return;
     }
@@ -430,7 +430,7 @@ export function Viewer() {
       <div className="path-row search-area">
         <PathTitle path={file} file looks={fileLooks(viewing?.hidden ?? [])} />
       </div>
-      {finding && (
+      {finding && !showsVisual && (
         <ViewerFindBar
           searched={findBarSearched}
           inPdf={inPdf}

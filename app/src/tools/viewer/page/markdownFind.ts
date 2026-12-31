@@ -1,5 +1,9 @@
 import { isElement } from '../../../lib/page/dom';
-import { matchesIn, maxMatches } from '../../../lib/shared/textMatches';
+import {
+  matchesIn,
+  maxMatches,
+  type FindRange,
+} from '../../../lib/shared/textMatches';
 import type { SearchOptions } from '../../../lib/shared/searchOptions';
 import type { FindMark } from '../../../components/cells/page/marks';
 import { scratchRange } from '../../../lib/page/scratchRange';
@@ -26,18 +30,35 @@ interface Run {
   readonly nodes: Text[];
 }
 
-function proseMatches(
-  { nodes }: Run,
-  query: string,
-  options: SearchOptions,
-  limit: number,
-): MarkdownMatch[] {
+export type MarkdownPart =
+  | {
+      readonly kind: 'prose';
+      readonly nodes: readonly Text[];
+      readonly starts: readonly number[];
+      readonly text: string;
+    }
+  | {
+      readonly kind: 'code';
+      readonly code: Element;
+      readonly line: number;
+      readonly text: string;
+    };
+
+function prosePart({ nodes }: Run): MarkdownPart {
   const starts: number[] = [];
   let text = '';
   for (const node of nodes) {
     starts.push(text.length);
     text += node.data;
   }
+  return { kind: 'prose', nodes, starts, text };
+}
+
+function proseRangesToMatches(
+  nodes: readonly Text[],
+  starts: readonly number[],
+  ranges: readonly FindRange[],
+): MarkdownMatch[] {
   const at = (offset: number, end: boolean): [Text, number] | undefined => {
     let index = nodes.length - 1;
     while (
@@ -51,7 +72,7 @@ function proseMatches(
       ? undefined
       : [node, offset - (starts[index] ?? 0)];
   };
-  return matchesIn(text, query, options, limit).flatMap(({ start, end }) => {
+  return ranges.flatMap(({ start, end }) => {
     const from = at(start, false);
     const to = at(end, true);
     if (from === undefined || to === undefined) {
@@ -69,29 +90,20 @@ function proseMatches(
   });
 }
 
-export function markdownMatches(
+export function collectMarkdownParts(
   root: Element,
   codeOf: (element: Element) => string | undefined,
-  query: string,
-  options: SearchOptions,
-  limit = maxMatches,
-): MarkdownMatch[] {
-  const found: MarkdownMatch[] = [];
-  if (query === '') {
-    return found;
-  }
+): MarkdownPart[] {
+  const parts: MarkdownPart[] = [];
   let run: Run = { block: null, nodes: [] };
   const flush = () => {
-    if (run.nodes.length > 0 && found.length < limit) {
-      found.push(...proseMatches(run, query, options, limit - found.length));
+    if (run.nodes.length > 0) {
+      parts.push(prosePart(run));
     }
     run = { block: null, nodes: [] };
   };
   const walk = (parent: Node) => {
     for (const child of parent.childNodes) {
-      if (found.length >= limit) {
-        return;
-      }
       if (isText(child)) {
         const block = child.parentElement?.closest(textBlocks) ?? null;
         if (block !== run.block) {
@@ -111,19 +123,85 @@ export function markdownMatches(
       }
       flush();
       for (const [line, row] of codeRows(code).entries()) {
-        for (const { start, end } of matchesIn(
-          row.row.text,
-          query,
-          options,
-          limit - found.length,
-        )) {
-          found.push({ kind: 'code', code: child, line, start, end });
-        }
+        parts.push({
+          kind: 'code',
+          code: child,
+          line,
+          text: row.row.text,
+        });
       }
     }
   };
   walk(root);
   flush();
+  return parts;
+}
+
+export function markdownMatchesFromParts(
+  parts: readonly MarkdownPart[],
+  rangesByPart: readonly (readonly FindRange[])[],
+  limit = maxMatches,
+): MarkdownMatch[] {
+  const found: MarkdownMatch[] = [];
+  for (let index = 0; index < parts.length && found.length < limit; index++) {
+    const part = parts[index];
+    const ranges = rangesByPart[index];
+    if (part === undefined || ranges === undefined || ranges.length === 0) {
+      continue;
+    }
+    const remaining = limit - found.length;
+    const bounded =
+      ranges.length > remaining ? ranges.slice(0, remaining) : ranges;
+    if (part.kind === 'prose') {
+      found.push(...proseRangesToMatches(part.nodes, part.starts, bounded));
+    } else {
+      for (const { start, end } of bounded) {
+        found.push({
+          kind: 'code',
+          code: part.code,
+          line: part.line,
+          start,
+          end,
+        });
+      }
+    }
+  }
+  return found;
+}
+
+export function markdownMatches(
+  root: Element,
+  codeOf: (element: Element) => string | undefined,
+  query: string,
+  options: SearchOptions,
+  limit = maxMatches,
+): MarkdownMatch[] {
+  const found: MarkdownMatch[] = [];
+  if (query === '') {
+    return found;
+  }
+  for (const part of collectMarkdownParts(root, codeOf)) {
+    if (found.length >= limit) {
+      break;
+    }
+    const ranges = matchesIn(part.text, query, options, limit - found.length);
+    if (ranges.length === 0) {
+      continue;
+    }
+    if (part.kind === 'prose') {
+      found.push(...proseRangesToMatches(part.nodes, part.starts, ranges));
+    } else {
+      for (const { start, end } of ranges) {
+        found.push({
+          kind: 'code',
+          code: part.code,
+          line: part.line,
+          start,
+          end,
+        });
+      }
+    }
+  }
   return found;
 }
 

@@ -1,6 +1,7 @@
 import type { FileTabSize } from '../../../lib/shared/tabSize';
 import type { Size } from '../../../lib/shared/geometry';
 import type { Search, SearchOptions } from '../../../lib/shared/searchOptions';
+import type { FindRange } from '../../../lib/shared/textMatches';
 import type { TextEncoding } from '../../../components/encodings/shared/textEncodings';
 import type { EncodingChoice } from '../../../components/encodings/page/encodings';
 import type { ByteRange, CopiedAs, ViewerToWebview } from '../shared/protocol';
@@ -57,6 +58,13 @@ export interface ViewerActions {
       readonly matches: readonly ByteRange[];
       readonly done: boolean;
     }) => void,
+  ) => () => void;
+  readonly findMarkdown: (
+    tab: string,
+    texts: readonly string[],
+    query: string,
+    options: SearchOptions,
+    onFound: (ranges: readonly (readonly FindRange[])[]) => void,
   ) => () => void;
   readonly readWholeText: (
     tab: string,

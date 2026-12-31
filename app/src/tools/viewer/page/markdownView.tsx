@@ -31,15 +31,23 @@ import { ScrollbarMarks } from '../../../lib/page/scrollbarMarks';
 import { shareSeen } from '../../../lib/page/scrollbarTicks';
 import type { ScrollbarMark } from '../../../lib/page/trackMarks';
 import { markdownMarks } from './markdownMarks';
+import type { FindRange } from '../../../lib/shared/textMatches';
 import {
+  collectMarkdownParts,
   markdownMatches,
+  markdownMatchesFromParts,
   matchSpans,
   revealMarkdownMatch,
   showMarkdownMatches,
   type MarkdownMatch,
+  type MarkdownPart,
 } from './markdownFind';
 import type { MarkdownFindControls } from './markdownFinds';
-import { plainSearch, type Search } from '../../../lib/shared/searchOptions';
+import {
+  plainSearch,
+  usesPattern,
+  type Search,
+} from '../../../lib/shared/searchOptions';
 import { documentLink, type DocumentLink } from './documentLinks';
 import { anchorAttribute, linkAttribute } from './markdownRender';
 import { PathMenuContext } from '../../../lib/page/pathMenu';
@@ -326,16 +334,78 @@ export function MarkdownPane({
     );
   });
   const found = useEffectEvent((count: number) => find?.onFound(count));
+  const cancelFind = useRef<() => void>(undefined);
+  const findToken = useRef(0);
+  const pendingReveal = useRef(false);
+  const applyPattern = useEffectEvent(
+    (
+      token: number,
+      parts: readonly MarkdownPart[],
+      ranges: readonly (readonly FindRange[])[],
+    ) => {
+      if (
+        findToken.current !== token ||
+        content.current?.isConnected !== true
+      ) {
+        return;
+      }
+      cancelFind.current = undefined;
+      matches.current = markdownMatchesFromParts(parts, ranges);
+      marked(current);
+      found(matches.current.length);
+      remarked();
+      if (pendingReveal.current) {
+        pendingReveal.current = false;
+        revealMarkdownMatch(
+          matches.current[shownAt.current],
+          code.current,
+          content.current?.closest('.viewer-body') ?? null,
+        );
+      }
+    },
+  );
   const searchAgain = useEffectEvent(
     (shown: {
       readonly html: string | undefined;
       readonly redrawnBy: readonly unknown[];
       readonly search: Search;
     }) => {
+      cancelFind.current?.();
+      cancelFind.current = undefined;
+      const token = ++findToken.current;
       const element = content.current;
       if (!element || shown.html === undefined) {
         return;
       }
+      if (usesPattern(shown.search) && find?.findPattern !== undefined) {
+        matches.current = noMatches;
+        marked(0);
+        remarked();
+        copies.current?.marks(false);
+        const parts = collectMarkdownParts(element, (each) =>
+          code.current?.textOf(each),
+        );
+        if (parts.length === 0) {
+          pendingReveal.current = false;
+          found(0);
+          return;
+        }
+        let settled = false;
+        const stop = find.findPattern(
+          parts.map((part) => part.text),
+          shown.search.query,
+          shown.search.options,
+          (ranges) => {
+            settled = true;
+            applyPattern(token, parts, ranges);
+          },
+        );
+        if (!settled && findToken.current === token) {
+          cancelFind.current = stop;
+        }
+        return;
+      }
+      pendingReveal.current = false;
       matches.current = markdownMatches(
         element,
         (each) => code.current?.textOf(each),
@@ -448,6 +518,11 @@ export function MarkdownPane({
       return;
     }
     jumped.current = jump;
+    if (cancelFind.current !== undefined) {
+      pendingReveal.current = true;
+      return;
+    }
+    pendingReveal.current = false;
     revealMarkdownMatch(
       matches.current[shownAt.current],
       code.current,
@@ -458,6 +533,10 @@ export function MarkdownPane({
     const element = content.current;
     const blocks = drawn.current;
     return () => {
+      cancelFind.current?.();
+      cancelFind.current = undefined;
+      pendingReveal.current = false;
+      findToken.current += 1;
       showMarkdownMatches(noMatches, 0, code.current, false);
       copies.current?.dispose();
       copies.current = undefined;

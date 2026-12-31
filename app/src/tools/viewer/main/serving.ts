@@ -1,5 +1,6 @@
 import { fs } from '../../../lib/main/files';
 import * as path from 'node:path';
+import { codeOf } from '../../../lib/shared/errors';
 import type { Tab } from '../../../shell/main/toolContract';
 import { imageType, maxImageSize } from '../../../lib/shared/images';
 import { fileResponse } from '../../../lib/main/fileRanges';
@@ -65,6 +66,57 @@ async function isInsideViewedFiles(
 const hasGitSegment = (relative: string): boolean =>
   relative.split(path.sep).some((part) => part.toLowerCase() === '.git');
 
+async function versionedInRepo(
+  repoRoot: string,
+  resolved: string,
+): Promise<boolean> {
+  if (
+    !isWithin(repoRoot, resolved) ||
+    hasGitSegment(path.relative(repoRoot, resolved))
+  ) {
+    return false;
+  }
+  const realRoot = await fs.promises.realpath(repoRoot).catch(() => undefined);
+  if (realRoot === undefined) {
+    return false;
+  }
+  for (let at = path.dirname(resolved); isWithin(repoRoot, at);) {
+    let stats: Awaited<ReturnType<typeof fs.promises.lstat>> | undefined;
+    try {
+      stats = await fs.promises.lstat(at);
+    } catch (error) {
+      const code = codeOf(error);
+      if (code !== 'ENOENT' && code !== 'ENOTDIR') {
+        return false;
+      }
+    }
+    if (stats !== undefined) {
+      if (stats.isSymbolicLink()) {
+        return false;
+      }
+      const real = await fs.promises.realpath(at).catch(() => undefined);
+      if (real === undefined || !isWithin(realRoot, real)) {
+        return false;
+      }
+      if (
+        stats.isDirectory() &&
+        (await fs.promises.lstat(path.join(at, '.git')).then(
+          () => true,
+          () => false,
+        ))
+      ) {
+        return false;
+      }
+    }
+    const parent = path.dirname(at);
+    if (parent === at) {
+      break;
+    }
+    at = parent;
+  }
+  return true;
+}
+
 export type VersionCopy =
   | { readonly kind: 'file'; readonly file: string }
   | { readonly kind: 'missing' | 'tooLarge' };
@@ -125,10 +177,7 @@ export class Serving {
       if (viewer.version !== undefined) {
         const resolved = path.resolve(asked.file);
         const repoRoot = await imagesRootOf(viewer.version.file);
-        if (
-          !isWithin(repoRoot, resolved) ||
-          hasGitSegment(path.relative(repoRoot, resolved))
-        ) {
+        if (!(await versionedInRepo(repoRoot, resolved))) {
           return notFound();
         }
         const imageCopy = await this.versionCopy(

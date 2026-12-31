@@ -28,6 +28,7 @@ export function PdfPane({
   onPlace,
   onFound,
   onShown,
+  allAsked = 0,
 }: {
   tab: string;
   version: string | undefined;
@@ -47,8 +48,17 @@ export function PdfPane({
   ) => void;
   onFound: (found: PdfFound) => void;
   onShown: (shown: ShownPdf | undefined) => void;
+  allAsked?: number;
 }) {
   const container = useRef<HTMLDivElement>(null);
+  const allDone = useRef(allAsked);
+  useEffect(() => {
+    const shown = container.current;
+    if (allAsked !== allDone.current && shown !== null) {
+      shown.ownerDocument.getSelection()?.selectAllChildren(shown);
+    }
+    allDone.current = allAsked;
+  }, [allAsked]);
   const shown = useRef<ShownPdf>(undefined);
   const [failure, setFailure] = useState<string>();
   const lastPlace = useRef<{ readonly file: string; readonly place: PdfPlace }>(
