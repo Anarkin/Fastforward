@@ -113,6 +113,12 @@ const topCommit = async (page: Page): Promise<void> => {
     .evaluate((list) => list.scrollTo({ top: 0 }));
   await commitRow(page, 'first').click();
   await commitRow(page, 'first', { selected: true }).waitFor();
+  await fileRow(page, 'src', { kind: 'folder' }).waitFor();
+  await page
+    .locator('.columns > .column')
+    .nth(1)
+    .locator('.virtual-rows')
+    .evaluate((list) => list.scrollTo({ top: 0 }));
   await fileRow(page, 'file0.txt', { kind: 'file' }).waitFor();
 };
 

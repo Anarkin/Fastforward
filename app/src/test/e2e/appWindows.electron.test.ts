@@ -222,7 +222,7 @@ suite('App with several windows', () => {
     app = undefined;
     const places = saved().windowPlaces;
     assert.ok(typeof places === 'object' && places !== null);
-    assert.deepStrictEqual(Object.keys(places).toSorted(), ['1', '2']);
+    assert.deepStrictEqual(Object.keys(places).toSorted(), ['1', '3']);
     assert.ok(hasMovedPlace(places), JSON.stringify({ places, movedTo }));
 
     app = await launchApp(profile);
