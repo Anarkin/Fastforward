@@ -45,6 +45,7 @@ import { cellSteps, prepareCellSteps } from './cellSteps';
 import { cellReportOf } from '../shell/shared/cellGrid';
 import { holdWindowClose } from './windowClose';
 import { FirstPaintGate } from './firstPaintGate';
+import { WindowReloader } from './safeReload';
 import type { Timer } from '../lib/main/timer';
 
 const spareGraceMs = 200;
@@ -111,6 +112,8 @@ export class AppWindows {
     spareFallbackMs,
     unrefTimer,
   );
+  private readonly reloader = new WindowReloader(spareFallbackMs, unrefTimer);
+  private cancelReloadSpare: (() => void) | undefined;
   private readonly taskbar: TaskbarIds;
   private readonly placeSaver: PlaceSaver;
   readonly everyWindow;
@@ -125,7 +128,7 @@ export class AppWindows {
       windowOf: (id) => this.opened.get(id)?.window,
       windowCount: () => this.opened.size,
       takeSpare: (source) => this.takeSpare(source),
-      keepSpare: () => this.keepSpare(),
+      keepSpare: () => this.keepSpareWhenIdle(),
       close: (id) => this.close(id),
       moveContent: (window, x, y) => windowPixels().moveContent(window, x, y),
       asking: () => deps.asking(),
@@ -139,11 +142,7 @@ export class AppWindows {
         app.once('will-quit', listener),
       webContents: {
         reloadIgnoringCache: () => {
-          for (const { window } of this.loaded()) {
-            if (!window.isDestroyed()) {
-              window.webContents.reloadIgnoringCache();
-            }
-          }
+          this.reloadAll();
         },
       },
     };
@@ -250,7 +249,7 @@ export class AppWindows {
       this.firstPaint.cancel();
     } else {
       void loading.then(() => this.firstPaint.loaded());
-      void this.firstPaint.ready.then(() => this.keepSpare());
+      void this.firstPaint.ready.then(() => this.keepSpareWhenIdle());
     }
     await loading;
   }
@@ -301,6 +300,9 @@ export class AppWindows {
 
   cancelFirstPaint(): void {
     this.firstPaint.cancel();
+    this.reloader.cancel();
+    this.cancelReloadSpare?.();
+    this.cancelReloadSpare = undefined;
   }
 
   badge(id: string, badge: TaskbarBadge | undefined): void {
@@ -525,6 +527,9 @@ export class AppWindows {
       quitGuard.responsive(id, true);
     });
     window.webContents.on('did-start-navigation', (details) => {
+      if (window.isDestroyed()) {
+        return;
+      }
       if (startsAppPage(details)) {
         entry.responsive = true;
         quitGuard.responsive(id, true);
@@ -570,6 +575,9 @@ export class AppWindows {
       this.windowDrag.forget(id);
       if (this.opened.size === 0) {
         this.firstPaint.cancel();
+        this.reloader.cancel();
+        this.cancelReloadSpare?.();
+        this.cancelReloadSpare = undefined;
         this.spare?.entry.window.destroy();
         for (const listener of this.allClosedListeners) {
           listener();
@@ -599,6 +607,31 @@ export class AppWindows {
     return entry;
   }
 
+  private reloadAll(): void {
+    this.cancelReloadSpare?.();
+    this.cancelReloadSpare = undefined;
+    if (this.spare !== undefined) {
+      const spare = this.spare.entry.window;
+      this.spare = undefined;
+      if (!spare.isDestroyed()) {
+        spare.destroy();
+      }
+    }
+    const openWindows = [...this.opened.values()].map(({ window }) => window);
+    this.reloader.reloadAll(openWindows, () => {
+      if (this.deps.quitGuard.quits || this.opened.size === 0) {
+        return;
+      }
+      this.cancelReloadSpare?.();
+      this.cancelReloadSpare = unrefTimer(() => {
+        this.cancelReloadSpare = undefined;
+        if (!this.reloader.busy()) {
+          this.keepSpare();
+        }
+      }, spareGraceMs);
+    });
+  }
+
   private loaded(): OpenedWindow[] {
     return [
       ...this.opened.values(),
@@ -610,6 +643,12 @@ export class AppWindows {
     return this.loaded().find(
       ({ window }) => !window.isDestroyed() && window.webContents === sender,
     );
+  }
+
+  private keepSpareWhenIdle(): void {
+    if (!this.reloader.busy() && this.cancelReloadSpare === undefined) {
+      this.keepSpare();
+    }
   }
 
   private keepSpare(): void {

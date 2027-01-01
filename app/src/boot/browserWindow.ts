@@ -143,6 +143,7 @@ export function createWindow(
   lockDown(window.webContents.session);
   window.webContents.on('before-input-event', (event, input) => {
     if (
+      !window.isDestroyed() &&
       input.type === 'keyDown' &&
       pressed(shellKeymap.devTools, pressOfInput(input), false)
     ) {

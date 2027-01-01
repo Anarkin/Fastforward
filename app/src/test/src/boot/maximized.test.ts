@@ -12,6 +12,7 @@ suite('Maximized', () => {
         on: (event: string, listener: () => void) => {
           listeners.set(event, listener);
         },
+        isDestroyed: () => false,
         isMaximized: () => shown.maximized,
         isFullScreen: () => shown.fullScreen,
         webContents: {
@@ -33,5 +34,36 @@ suite('Maximized', () => {
     shown.fullScreen = false;
     happen('leave-full-screen');
     assert.deepStrictEqual(told, [false, true, false, true, false]);
+  });
+
+  test('ignores events fired after the window has been destroyed', () => {
+    const listeners = new Map<string, () => void>();
+    let destroyed = false;
+    const told: boolean[] = [];
+    tellMaximized(
+      {
+        on: (event: string, listener: () => void) => {
+          listeners.set(event, listener);
+        },
+        isDestroyed: () => destroyed,
+        isMaximized: () => {
+          if (destroyed) {
+            throw new TypeError('Object has been destroyed');
+          }
+          return false;
+        },
+        isFullScreen: () => false,
+        webContents: {
+          on: (event: string, listener: () => void) => {
+            listeners.set(event, listener);
+          },
+        },
+      },
+      (maximized) => told.push(maximized),
+    );
+    destroyed = true;
+    listeners.get('did-finish-load')?.();
+    listeners.get('maximize')?.();
+    assert.deepStrictEqual(told, []);
   });
 });

@@ -73,4 +73,35 @@ suite('Page gone', () => {
     gone?.({}, { reason: 'oom', exitCode: 1 });
     assert.strictEqual(left, 1);
   });
+
+  test('ignores render-process-gone after the window is already destroyed', () => {
+    let gone:
+      | ((
+          event: unknown,
+          details: { reason: string; exitCode: number },
+        ) => void)
+      | undefined;
+    let destroyed = false;
+    let reloads = 0;
+    const { log, error } = recordingLog();
+    reloadWhenGone(
+      {
+        isDestroyed: () => destroyed,
+        webContents: {
+          on: (_event, listener) => {
+            gone = listener;
+          },
+          reload: () => {
+            reloads += 1;
+          },
+        },
+      },
+      log,
+      () => undefined,
+    );
+    destroyed = true;
+    gone?.({}, { reason: 'crashed', exitCode: 11 });
+    assert.strictEqual(reloads, 0);
+    assert.deepStrictEqual(error, []);
+  });
 });

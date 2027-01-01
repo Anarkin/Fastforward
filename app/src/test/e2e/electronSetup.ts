@@ -1,5 +1,5 @@
 import { afterEach, beforeEach } from 'vitest';
-import { errorsLoggedSince } from './appLogs';
+import { errorsLoggedSince, lastLoggedByEvery } from './appLogs';
 import { assertDisplay } from './display';
 import { liveNativeStacks, livePageReports, stepsTaken } from './hangReport';
 import { forgetAllowedErrors, unexpectedErrors } from './loggedErrors';
@@ -62,8 +62,17 @@ afterEach(async ({ task }) => {
   }
   const unexpected = unexpectedErrors(errors);
   if (unexpected.length > 0) {
+    const pages = /crashed|gone/i.test(unexpected.join('\n'))
+      ? (await livePageReports()).flat()
+      : [];
+    const logs = lastLoggedByEvery(40);
+    uncheckedSince = Date.now();
     throw new Error(
-      `The app logged these errors while the test ran, which no test allowed:\n${unexpected.join('\n')}`,
+      [
+        `The app logged these errors while the test ran, which no test allowed:\n${unexpected.join('\n')}`,
+        ...(pages.length === 0 ? [] : [pages.join('\n')]),
+        ...(logs === '' ? [] : [logs]),
+      ].join('\n\n'),
     );
   }
 });

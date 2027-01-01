@@ -13,7 +13,7 @@ import {
   type Seen,
 } from './openingWatch';
 import { writeSettings } from './settingsWritten';
-import { shownWindows } from './windowFixtures';
+import { shownWindows, visiblePages } from './windowFixtures';
 
 async function playedThrough(page: Page, count: number): Promise<void> {
   let played: (Seen | undefined)[] = [];
@@ -66,13 +66,13 @@ suite('App opening', () => {
   };
 
   const newWindow = async (from: Page): Promise<Page> => {
-    const before = new Set(launched().windows());
+    const before = new Set(await visiblePages(launched()));
     await from.keyboard.press('ControlOrMeta+N');
     let opened: Page | undefined;
-    await waitFor(() => {
-      opened = launched()
-        .windows()
-        .find((page) => !before.has(page));
+    await waitFor(async () => {
+      opened = (await visiblePages(launched())).find(
+        (page) => !before.has(page),
+      );
       return opened !== undefined;
     }, 'a new window');
     assert.ok(opened);
