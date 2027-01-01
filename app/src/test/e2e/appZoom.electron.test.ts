@@ -3,6 +3,7 @@ import { suite, test } from 'vitest';
 import { strings } from '../../lib/shared/strings';
 import { waitFor } from '../helpers/fixtures';
 import { app, kinds, page, sharedEveryToolApp } from './everyToolAppFixtures';
+import { screenshotDiff } from './screenshotDiff';
 import { settledLooks, showTab, sizedWindow } from './tabReturns';
 import {
   onceDrawn,
@@ -111,34 +112,81 @@ const alike = async (
         element.style.visibility = value;
       }
     }, visibility);
-  await shown('visible');
-  await onceTwoFramesDrawn(page);
-  const before = await page.screenshot({ clip, animations: 'disabled' });
-  await shown('hidden');
-  await onceTwoFramesDrawn(page);
-  const without = await page.screenshot({ clip, animations: 'disabled' });
-  const details = await page.locator(cursor).evaluate((element) => {
-    if (!(element instanceof HTMLElement)) {
-      return null;
+  const inspect = () =>
+    page.locator(cursor).evaluate((element) => {
+      if (!(element instanceof HTMLElement)) {
+        return null;
+      }
+      const rect = element.getBoundingClientRect();
+      const computed = getComputedStyle(element);
+      const active = document.activeElement;
+      return {
+        left: element.style.left,
+        clipPath: element.style.clipPath,
+        parentClipPath: element.parentElement?.style.clipPath,
+        opacity: computed.opacity,
+        animation: computed.animationName,
+        dpr: devicePixelRatio,
+        rect: {
+          left: rect.left,
+          top: rect.top,
+          width: rect.width,
+          height: rect.height,
+        },
+        input:
+          active instanceof HTMLInputElement
+            ? {
+                scrollLeft: active.scrollLeft,
+                selectionStart: active.selectionStart,
+                selectionEnd: active.selectionEnd,
+              }
+            : null,
+      };
+    });
+  try {
+    await shown('visible');
+    await onceTwoFramesDrawn(page);
+    const before = await page.screenshot({ clip, animations: 'disabled' });
+    await shown('hidden');
+    await onceTwoFramesDrawn(page);
+    const without = await page.screenshot({ clip, animations: 'disabled' });
+    if (before.equals(without)) {
+      return;
     }
-    const rect = element.getBoundingClientRect();
-    return {
-      left: element.style.left,
-      clipPath: element.style.clipPath,
-      parentClipPath: element.parentElement?.style.clipPath,
-      rect: {
-        left: rect.left,
-        top: rect.top,
-        width: rect.width,
-        height: rect.height,
-      },
-    };
-  });
-  await shown('');
-  assert.ok(
-    before.equals(without),
-    `${what} (clip=${JSON.stringify(clip)}, cursor=${JSON.stringify(details)}, before=${before.length}B, without=${without.length}B)`,
-  );
+    const diff = screenshotDiff(before, without);
+    if (!diff.sizeMismatch && diff.changed === 0) {
+      return;
+    }
+    const afterDetails = await inspect();
+    const hiddenAgain = await page.screenshot({ clip, animations: 'disabled' });
+    await shown('visible');
+    await onceTwoFramesDrawn(page);
+    const visibleAgain = await page.screenshot({
+      clip,
+      animations: 'disabled',
+    });
+    assert.fail(
+      `${what} (${JSON.stringify({
+        clip,
+        diff,
+        recheck: {
+          hiddenDiff: screenshotDiff(without, hiddenAgain),
+          visibleDiff: screenshotDiff(visibleAgain, without),
+        },
+        after: afterDetails,
+        sizes: [before.length, without.length],
+      })})`,
+    );
+  } finally {
+    await page
+      .evaluate((selector) => {
+        const element = document.querySelector(selector);
+        if (element instanceof HTMLElement) {
+          element.style.visibility = '';
+        }
+      }, cursor)
+      .catch(() => undefined);
+  }
 };
 
 suite('App zoom', () => {
